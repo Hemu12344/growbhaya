@@ -1,3 +1,4 @@
+import BriefReview from './BriefReview'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ArrowRight,ArrowUp,Check,ChevronDown,Cloud,Eye,FilePlus2,Layers,Monitor,Palette,Redo2,Smartphone,Sparkles,Text,Undo2,X} from 'lucide-react'
@@ -200,6 +201,7 @@ export default function Studio(){
       {panel==='text'&&<TextFields {...{site,edit,t}}/>}
       {panel==='design'&&<Design {...{site,edit,t}}/>}
       {panel==='sections'&&<Sections {...{site,edit,t}}/>}
+      {(panel==='sections'||panel==='account')&&<BriefReview {...{site,t,edit,choose}}/>}
      </div>
     </aside>}
     <main className="gbsx-stage" data-phone={compact}>

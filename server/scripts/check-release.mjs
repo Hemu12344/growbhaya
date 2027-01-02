@@ -8,7 +8,7 @@ function origin(value) {
   return url.origin
 }
 
-export async function checkRelease(frontend, backend, clientSHA, serverSHA, request = fetch) {
+export async function checkRelease(frontend, backend, clientSHA, serverSHA, request = fetch, {paired=false}={}) {
   const site = origin(frontend)
   const api = origin(backend)
   for (const sha of [clientSHA, serverSHA]) assert.match(sha, /^[0-9a-f]{40}$/i, 'Expected a full commit SHA')
@@ -17,6 +17,10 @@ export async function checkRelease(frontend, backend, clientSHA, serverSHA, requ
     const response = await request(site + path, options())
     assert.equal(response.status, 200, 'Frontend unavailable at ' + path)
     const html = await response.text()
+    if(paired){
+      const targets=html.match(/<meta\s+name="growbhaya-preview-api"[^>]*>/gi)||[]
+      assert.ok(targets.length===1&&targets[0].includes('content="'+api+'/api"'),'Preview API missing or mismatched at '+path)
+    }
     assert.ok(html.includes('name="growbhaya-revision" content="' + clientSHA + '"'), 'Frontend revision missing or mismatched at ' + path)
   }
   for (const [path, status] of [['/health/live','alive'], ['/health/ready','ready'], ['/site',null]]) {
@@ -25,6 +29,7 @@ export async function checkRelease(frontend, backend, clientSHA, serverSHA, requ
     assert.equal(response.headers.get('access-control-allow-origin'), site, 'Origin unavailable at ' + path)
     const body = await response.json()
     if (status) {
+      if(paired)assert.equal(body.pilotStaging,true,'Missing staging marker at '+path)
       assert.equal(body.status, status)
       assert.equal(body.revision, serverSHA, 'Backend revision missing or mismatched')
     } else assert.ok(body.plans?.trial && body.content, 'Public site data unavailable')

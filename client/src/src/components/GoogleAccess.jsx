@@ -1,3 +1,4 @@
+import {bindBrief} from '../../v2/paths.mjs'
 import {keepPreview} from '../../simple/shopHandoff.mjs'
 import {accessLanguage} from '../../simple/accessLanguage.mjs'
 import {registrationDestination} from '../../simple/entryDraft.mjs'
@@ -30,7 +31,7 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy,language,divider,signup,preview,mobileProof,onProofExpired}){
+export default function GoogleAccess({register,busy,language,divider,signup,preview,mobileProof,verifyPhoneAfterEmail,onProofExpired}){
   const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
@@ -52,10 +53,11 @@ export default function GoogleAccess({register,busy,language,divider,signup,prev
     setError(null)
     try{
       const destination=registrationDestination(window.location.search)
-      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{}),...(register&&mobileProof?{mobileProof}:{})})
+      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{}),...(register&&mobileProof?{mobileProof}:{}),...(register&&verifyPhoneAfterEmail?{verifyPhoneAfterEmail:true}:{})})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
       localStorage.setItem('rankai_token',data.data.token)
+      if(signup?.intent)bindBrief(sessionStorage,data.data,signup.intent)
       if(data.data.created&&preview)keepPreview(sessionStorage,data.data,preview)
       if(data.data.created)localStorage.setItem('rankai_onboarding_pending','true')
       else localStorage.removeItem('rankai_onboarding_pending')

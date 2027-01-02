@@ -1,7 +1,7 @@
 import {createHmac} from 'node:crypto'
 import mongoose from 'mongoose'
 import Workspace from '../models/workspace.js'
-import {smsScope} from './indiaSMS.js'
+import {phoneOptions,phoneChannel} from './phoneDelivery.js'
 
 // Only a completed registration proof may reserve a sign-in number. A phone
 // listed in a public storefront, CRM or invoice is never an account identifier.
@@ -16,10 +16,11 @@ export function loginMethods(req){
   const mail=(env.MAIL_PROVIDER||'smtp').trim().toLowerCase()
   const ready=mail==='brevo'?env.BREVO_API_KEY&&env.BREVO_SENDER_EMAIL:
     mail==='smtp'&&env.SMTP_HOST&&env.SMTP_PORT&&env.SMTP_USER&&env.SMTP_PASS
-  const scope=smsScope(req.headers.origin)
+  const options=env.LOGIN_MOBILE_ENABLED==='true'&&phoneOptions(req)
   return {
     emailCode:Boolean(ready)&&env.LOGIN_EMAIL_OTP!=='false',
-    mobile:env.LOGIN_MOBILE_ENABLED==='true'&&Boolean(scope)&&(!scope.test||typeof req.app.locals.sendDualCode==='function'),
+    mobile:env.LOGIN_MOBILE_ENABLED==='true'&&Boolean(options||phoneChannel(req)),
+    ...(options||{}),
   }
 }
 

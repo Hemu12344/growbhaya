@@ -1,5 +1,7 @@
+import {merchantChecks,contactChecks} from './merchant-v2.mjs'
 // Disposable replica set and synthetic shops only. No payment or hosted provider.
 import assert from 'node:assert/strict'
+import {checkStorage} from './site-storage-fixture.mjs'
 import {randomBytes} from 'node:crypto'
 import mongoose from 'mongoose'
 import request from 'supertest'
@@ -97,6 +99,8 @@ try{
    await get(historyPath+'/'+recent._id,verified).expect(404)
    const premium={...profile,website:{enabled:true,design:'Modern',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]}}
    await Workspace.updateOne({_id:workspace._id},{$set:{plan:'growth',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
+   await merchantChecks({workspaceId:workspace._id,businessId,manage,verified,switched,post,get,patch:(url,data)=>request(api).patch(url).set('Authorization','Bearer '+verified).send(data)})
+   await contactChecks({businessId,verified,switched,post,get})
    await shopWrite({action:'draft',revision:15,profile:premium}).expect(200)
    await shopWrite({...release,revision:16,profile:premium}).expect(200)
    await shopWrite({action:'unpublish',revision:17}).expect(200)
@@ -110,6 +114,15 @@ try{
    await visible().expect(404)
    console.log('PASS: owner history, retention, hidden content, revision race, private restore, undo and separate publication')
  }
+ // A separate shop cohort has its own restore budget.
+ const tenant=await Workspace.create({name:'Storage pilot'})
+ owner.memberships.push({workspace:tenant.id,role:'owner',status:'active'})
+ staff.memberships.push({workspace:tenant.id,role:'admin',status:'active'})
+ await owner.save()
+ await staff.save()
+ const tenantToken=createToken(owner,tenant.id)
+ await setup(tenantToken)
+ await checkStorage({api,workspace:tenant,other,verified:tenantToken,switched,staff,profile})
 }finally{
  await mongoose.connection.dropDatabase()
  await mongoose.disconnect()

@@ -1,0 +1,7 @@
+.v2-inbox{color:#103c31;background:#edfaf4;border:1px solid #9ac6ae;border-radius:18px;padding:18px;margin:14px 0;overflow-wrap:anywhere}
+.v2-inbox article>div{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.v2-inbox button,.v2-inbox a{padding:10px 14px;min-height:44px;border-radius:24px;color:inherit;border:1px solid #99b9ac;background:white}
+.v2-inbox article div>button:first-child{color:white;background:#134c3c}
+.v2-inbox input[type=checkbox]{width:auto}
+@media(prefers-reduced-motion:no-preference){.v2-inbox article{animation:order-in .25s ease-out}}
+@keyframes order-in{from{transform:translateY(-6px);opacity:.3}}

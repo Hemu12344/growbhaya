@@ -1,0 +1,8 @@
+.gv .gv-brand .gb-wordmark{display:flex;align-items:center;gap:7px;color:var(--ink);width:auto;height:auto;background:none;font:800 21px/1.1 'DM Sans Variable',system-ui,sans-serif;letter-spacing:-.05em}
+.gv-brand .gb-wordmark svg{width:30px}
+.gb-trial-line{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;justify-content:space-between;font-weight:550;font-size:13px;color:var(--sub);margin-bottom:12px;line-height:1.4}
+.gb-trial-line a{display:inline-flex;align-items:center;min-height:38px;font-weight:650;gap:4px;color:var(--tone)}
+html[data-theme=light] .gv[data-v2=true]{--ink:#10213c;--tone:#164fea;--selected:#eaf0ff;--sub:#516076;--line:#dce1e8;--hover:#f6f8ff}
+.gv[data-v2=true] .gv-side nav a[aria-current]{background:#164fea;color:white}
+.gv[data-v2=true] .gd-desk{border-top-color:#164fea}
+.gv[data-v2=true] .gd-work footer>:first-child{background:#164fea;color:white}

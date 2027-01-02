@@ -1,3 +1,5 @@
+import {approveModel} from './v2/modelChoice.mjs'
+import {ModelChoice} from './v2/ModelChoice'
 import {useEffect,useState} from 'react'
 import {useNavigate,useOutletContext} from 'react-router-dom'
 import {Copy,Download,ArrowUpRight} from 'lucide-react'
@@ -38,6 +40,7 @@ function Planner({b,start,language,edited,change,busy,lock}){
  const [saved,set]=useState(null),[index,select]=useState(0)
  const [note,say]=useState(''),[attempt,retry]=useState(0)
  const [ai,setAI]=useState(null),[aiError,setAIError]=useState(''),[aiSeq,refreshAI]=useState(0),[opportunity,setOpportunity]=useState('')
+ const [model,chooseModel]=useState('')
  const aiPath='/growth/'+b._id+'/content-draft'
  useEffect(()=>{
   const controller=new AbortController()
@@ -65,10 +68,12 @@ function Planner({b,start,language,edited,change,busy,lock}){
   edit(write(b,{...d,...values}))
  }
  async function generateAI(){
+  const approval=approveModel(ai?.choices,model,'Share the public business profile, post topic and optional question to write this draft.')
+  if(!approval)return
   if((edited[day]||saved[day])&&!confirm('Replace this headline and caption with an AI draft?'))return
   lock(true);say('')
   try{
-   const {data}=await api.post(aiPath,{source:d.source,language:d.language,topic:d.topic,subject:d.subject,...(opportunity?{opportunityKey:opportunity}:{})},{timeout:35000})
+   const {data}=await api.post(aiPath,{...approval,source:d.source,language:d.language,topic:d.topic,subject:d.subject,...(opportunity?{opportunityKey:opportunity}:{})},{timeout:35000})
    edit({headline:data.data.headline,caption:data.data.caption,stage:'Draft'})
    say('AI draft from '+data.data.provider+' · '+data.data.model+'. Review all claims before saving or publishing.')
   }catch(e){say(e.response?.data?.message||'AI draft failed. Your current post is unchanged.')}
@@ -121,6 +126,7 @@ function Planner({b,start,language,edited,change,busy,lock}){
     <h3>AI content draft</h3>
     <p>Use your business profile and optionally a missed customer question. Draft only; review for factual accuracy.</p>
     {aiError?<p role="alert">{aiError} <button onClick={()=>refreshAI(n=>n+1)}>Retry</button></p>:!ai?<p>Checking AI availability…</p>:<>
+     <ModelChoice options={ai.choices} selected={model} choose={chooseModel} disabled={busy}/>
      <label>Evidence inspiration (optional)<select value={opportunity} onChange={e=>setOpportunity(e.target.value)}>
       <option value="">Use selected post topic</option>{ai.opportunities.map(o=><option key={o.key} value={o.key}>{o.prompt} · {o.provider}</option>)}
      </select></label>

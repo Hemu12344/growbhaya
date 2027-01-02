@@ -18,6 +18,7 @@ export function readDraft(json, fallback, now=Date.now()) {
     const d=JSON.parse(json)
     if (!Number.isFinite(d?.until) || d.until<=now || d.until>now+7*86400000 || !languages.includes(d.language)) return fallback
     const clean={...fallback,language:d.language}
+    if(['store','website','work'].includes(d.channel))clean.channel=d.channel
     if(['Modern','Elegant','Editorial'].includes(d.preferredDesign))clean.preferredDesign=d.preferredDesign
     for (const [key,limit] of Object.entries({name:120,city:100,offer:180,category:180})) {
       if (typeof d[key]!=='string' || d[key].length>limit) return fallback

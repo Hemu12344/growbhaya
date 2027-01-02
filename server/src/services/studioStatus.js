@@ -1,5 +1,6 @@
 // One read-only model metadata lookup at startup. Never send prompts, generate
 // tokens, change readiness, store response bodies or log URLs, headers or keys.
+import {providerHold} from './aiSpend.js'
 const availability=new Map()
 export const writerStatus=provider=>availability.get(provider)||'unchecked'
 export async function modelCheck({provider,model},request=fetch){
@@ -19,7 +20,7 @@ export async function modelCheck({provider,model},request=fetch){
  }catch{return 'unchecked'}
 }
 export async function checkWriters(configs){
- if(process.env.STUDIO_AGENT_ENABLED==='false'||process.env.NODE_ENV==='test')return
+ if(providerHold()||process.env.STUDIO_AGENT_ENABLED==='false'||process.env.NODE_ENV==='test')return
  await Promise.all(configs.map(async cfg=>{
   const status=await modelCheck(cfg)
   availability.set(cfg.provider,status)

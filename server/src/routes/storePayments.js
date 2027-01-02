@@ -1,3 +1,4 @@
+import {buyerOrderFilter} from '../services/storeBuyer.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
 import {createHmac,timingSafeEqual,randomBytes} from 'node:crypto'
@@ -65,7 +66,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=parseRef.safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,parsed.data)
+  const order=await orderFor(scope,{...parsed.data,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   const connection=await connectionFor(scope,order.paymentMode)
   if(!connection)return res.sendStatus(404)
@@ -92,7 +93,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=z.object({reference,gatewayOrderId:gatewayOrder,paymentId:gatewayPayment,signature:z.string().regex(/^[a-f0-9]{64}$/i)}).strict().safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,{reference:parsed.data.reference})
+  const order=await orderFor(scope,{reference:parsed.data.reference,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   try{
    const state=await verifyMerchantPayment(await connectionFor(scope,order.paymentMode),scope,order,parsed.data)
@@ -105,7 +106,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=parseRef.safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,parsed.data)
+  const order=await orderFor(scope,{...parsed.data,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   if(!order.gatewayOrderId)return res.json({data:publicOrder(order)})
   try{

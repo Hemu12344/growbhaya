@@ -26,7 +26,7 @@ Object.assign(process.env,{
  MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake',
  STORE_LIVE_CHECKOUT:'false',STORE_TEST_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',GOOGLE_CLIENT_ID:'',
  STORE_CASH_REWARDS_WORKSPACES:'',REGISTRATION_TEST_WORKSPACES:'',
- SIMPLE_SETUP_WORKSPACES:'*',SHOP_HISTORY_WORKSPACES:'*',SETUP_AI_PROVIDER:'',STORE_DELIVERY_UPDATES_WORKSPACES:'*',MANAGED_QUOTE_WORKSPACES:'*',MANAGED_LAUNCH_WORKSPACES:'*'
+ LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',SHOP_HISTORY_WORKSPACES:'*',SITE_STORAGE_WORKSPACES:'*',SETUP_AI_PROVIDER:'',STORE_DELIVERY_UPDATES_WORKSPACES:'*',MANAGED_QUOTE_WORKSPACES:'*',MANAGED_MONTHLY_QUOTE_WORKSPACES:'*',MANAGED_LAUNCH_WORKSPACES:'*'
 })
 const nonce=randomBytes(8).toString('hex')
 await mongoose.connect('mongodb://127.0.0.1:27017/pilot_'+nonce+'?replicaSet=rs0')
@@ -118,9 +118,22 @@ try{
  for(const action of ['local_history_restore','local_history_undo']){
    assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,actor:signup._id,action}),1)
  }
+ const monthly=await PlatformAudit.findOne({workspace:workspace._id,action:'sandbox_launch_approve','after.billing':'monthly'}).lean()
+ assert.equal(monthly.after.first.totalMinor,297714)
+ const firstReceipt=await mongoose.model('TestLaunchReceipt').findById(monthly.after.id)
+ assert.equal(firstReceipt.amountMinor,monthly.after.first.totalMinor)
+ assert.equal(firstReceipt.state,'reversed')
  assert.equal(savedShop.draft.photos,undefined)
  assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({}),0)
  assert.equal(savedShop.draft.theme,'Ocean')
+ assert.equal(savedShop.draft.studioEnquiry,'quick')
+ const incoming=await mongoose.model('Lead').find({name:'Fixture Visitor'}).lean()
+ assert.equal(incoming.length,1)
+ assert.equal(String(incoming[0].workspaceId),String(workspace._id))
+ assert.equal(String(incoming[0].businessId),String(first[0]._id))
+ assert.equal(incoming[0].stage,'New')
+ assert.ok(incoming[0].notes.endsWith('Brown sugar · Iska kya daam hai?'))
+ console.log('PASS: exactly one approved enquiry for the right shop, item and buyer question')
  assert.deepEqual(savedShop.draft.catalogue,['Doodh','bread','kirana','Brown sugar','Rice','Coffee','Butter'])
  assert.equal(await mongoose.model('Presence').countDocuments({workspaceId:workspace._id}),1)
  assert.equal(workspace.owner.toString(),signup.id)

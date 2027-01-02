@@ -27,3 +27,5 @@ Use Node 24 and a local MongoDB replica set. Install dependencies with `npm ci -
 Group work by user journey. Keep UI, API authorization, persistence, provider adapters and fixtures independently testable. Add optional fields or new collections before changing readers. Maintain the previous API contract until outstanding jobs, checkouts and older clients are accounted for. Record feature switches, failure recovery and the affected workspace scope in the release notes.
 
 Run the [full checks](.github/workflows/grovaya.yml), [dependency review](.github/workflows/release-dependency-audit.yml) and [isolated fixtures](.github/workflows/launch-readiness.yml). Record the exact revisions under test. Review outstanding gates before merging. The production branch can trigger independent deployments.
+
+See [Advanced client reports and catalogue visit measurement](docs/agency-review.md) for pilot access, sharing, tests and rollback.

@@ -125,7 +125,7 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
             </button>:previewOnly?<Link className="gb-example-link"  to="/solutions">Solutions <ArrowUpRight size={17}/></Link>:
               <Link className="gb-example-link" to="/demo"><CirclePlay size={19}/>{translate(['See a demo','डेमो देखें','Demo dekhein'])}</Link>}
           </div>
-          {cta.trial&&!previewOnly&&<div className="gb-trial"><Check size={15}/>{translate(['30 days free','30 दिन मुफ़्त','30 din free'])}<Check size={15}/>{translate(['No card required','कार्ड नहीं चाहिए','Card nahi chahiye'])}</div>}
+          {cta.trial&&!previewOnly&&<div className="gb-trial"><Check size={15}/>{translate(['Free trial','मुफ़्त ट्रायल','Free trial'])}<Check size={15}/>{translate(['No card required','कार्ड नहीं चाहिए','Card nahi chahiye'])}</div>}
         </div>
         <div className="gb-scene" data-intent={intent} aria-label="Sample business walkthrough" role="group">
           {intent!=='local'&&<span>{translate(['Example','उदाहरण','Example'])} · Meera Ceramics</span>}

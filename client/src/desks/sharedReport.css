@@ -1,0 +1,20 @@
+.gar{min-height:100dvh;background:#eef3f3;color:#162c35;font:16px/1.5 system-ui;padding:clamp(12px,4vw,52px);overflow-wrap:anywhere}
+.gar-wrap{max-width:730px;margin:auto}
+.gar-tools,.gar dl div,.gar span,.gar a,.gar button{display:flex;gap:9px;align-items:center}
+.gar-tools,.gar dl div{justify-content:space-between}
+.gar-tools,.gar footer{font-size:14px;color:#526273}
+.gar-tools{margin-bottom:16px}
+.gar article{padding:clamp(18px,4vw,46px);border-radius:24px;border:1px solid #dce4e6;background:white;box-shadow:0 16px 56px #254e6010}
+.gar h1{font:700 clamp(25px,5vw,45px)/1.18 system-ui;color:#142738;letter-spacing:-.04em;margin:15px 0 5px}
+.gar header img{width:46px;height:46px;border-radius:8px;object-fit:contain}
+.gar header span{color:var(--review-ink);font-weight:650}
+.gar p{font-size:15px;color:#506371;margin:6px 0}
+.gar-summary{margin:24px 0 12px;background:linear-gradient(115deg,#123747,var(--review-ink));color:white;border-radius:18px;padding:clamp(15px,3vw,28px)}
+.gar-summary strong{font:700 48px/1 system-ui;display:block;margin-top:12px}
+.gar-summary p{color:#d8fff5}
+.gar dl{margin-bottom:24px}
+.gar dl div,.gar footer{border-bottom:1px solid #e1e9e9;padding:12px 0}
+.gar dd{font-weight:700;margin:0;white-space:nowrap}
+.gar footer{border:0;padding:16px 0 0}
+.gar select,.gar a,.gar button{background:white;color:#155c56;padding:10px 13px;border:1px solid #cad8d9;border-radius:10px;cursor:pointer;min-height:44px}
+.gar a,.gar button{background:#155c56;color:white;width:fit-content;margin-top:16px;font-weight:650}

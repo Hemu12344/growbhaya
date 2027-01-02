@@ -1,0 +1,31 @@
+.gd-extras{min-width:0;border:1px solid var(--edgeH);background:var(--paperH);border-radius:17px;padding:0 18px}
+.gd-extras summary{display:flex;align-items:center;cursor:pointer;font-weight:650;min-height:58px;font-size:15px;gap:10px;color:var(--inkH)}
+.gd-extras summary svg:last-child{margin-left:auto}
+.gd-extras[open] summary svg:last-child{transform:rotate(180deg)}
+.gd-extras[open]>*+*{margin:14px 0}
+.grohome[data-desk=web] .gd-growth{border-top:4px solid #327dc5}
+.grohome[data-desk=web] .gd-score{background:linear-gradient(115deg,#082b4e,#154d86 54%,#006b78)}
+.grohome[data-desk=web] .gd-score small{color:#daecff}
+.grohome[data-desk=web] .gd-growth>header small{color:var(--inkH)}
+.grohome[data-desk=team] .gd-team{border-top:4px solid #7057d9}
+.grohome[data-desk] .gh-head h1{margin-top:4px;letter-spacing:-.03em}
+.grohome[data-desk] .gh-head>div{max-width:100%;min-width:0}
+.grohome[data-desk] .gh-head p{font-size:13px;font-weight:600}
+.grohome[data-desk=team] .gh-head a{background:#513db1;color:white;border-color:#513db1}
+.grohome[data-desk=web] .gh-head a{background:#144575;color:white;border-color:#144575}
+.gv[data-home=web] .gv-side nav a[aria-current=location]{background:#144575;color:white}
+.gv[data-home=team] .gv-side nav a[aria-current=location]{background:#513db1;color:white}
+.gv[data-home=shop] .gv-side nav a[aria-current=location]{background:#09624f;color:white}
+.gv[data-home=shop] .gv-simple-bottom a[aria-current=location]{color:var(--ink);background:color-mix(in srgb,#15ab84 15%,var(--paper))}
+
+/* Keep a long website, business name and translated actions usable at phone widths. */
+.grohome[data-desk] .gd-desk header>div{min-width:0;max-width:100%}
+.grohome[data-desk] .gd-desk :is(h2,h3,button,footer a),.gd-extras summary{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+@media(max-width:380px){
+  .grohome[data-desk] .gh-head,.grohome[data-desk] .gh-head>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}
+  .grohome[data-desk] .gh-head :is(select,a){width:100%;box-sizing:border-box;min-height:44px;justify-content:center}
+  .grohome[data-desk] .gh-head select{text-overflow:ellipsis}
+  .grohome[data-desk] .gh-head a{white-space:normal;overflow-wrap:anywhere}
+  .grohome[data-desk] .gd-extras{padding:0 12px}
+  .grohome[data-desk] .gd-extras summary{display:grid;grid-template-columns:18px minmax(0,1fr) 18px;gap:6px}
+}

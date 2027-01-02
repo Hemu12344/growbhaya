@@ -71,6 +71,16 @@ export default function Operations({site, data, refresh, refreshSpend}) {
   const enabled = value => value ? 'On' : 'Off'
   return <div className="ops">
     <Switches site={site} refresh={refresh}/>
+    {data.modelSetup&&<section className="surfaceV ops-controls">
+      <h2>Growth AI configuration</h2>
+      <p>Local configuration check only. Provider access and account credit require a separate test. Secrets stay on the server.</p>
+      {data.modelSetup.map(row=><div key={row.provider} className="ops-control">
+       <div><strong>{{openai:'OpenAI',gemini:'Google Gemini',claude:'Anthropic Claude',perplexity:'Perplexity'}[row.provider]}</strong>
+        <small style={{overflowWrap:'anywhere'}}>{row.missing.length?'Missing · '+row.missing.join(', '):'Configured for review'}</small>
+        <small>Budgeted plans · {row.plans.join(', ')||'None'}</small></div>
+       <span>{row.missing.length?'Setup needed':'Review'}</span>
+      </div>)}
+    </section>}
     {data.aiSpend&&<SpendControls data={data.aiSpend} refresh={refreshSpend}/>}
     <h2>Service configuration</h2>
     <p>Settings from the API. Verify DNS, provider access and payments separately.</p>

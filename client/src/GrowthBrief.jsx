@@ -1,3 +1,5 @@
+import {approveModel} from './v2/modelChoice.mjs'
+import {ModelChoice} from './v2/ModelChoice'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CheckCircle2, Clock3, RefreshCw, Sparkles, Target } from 'lucide-react'
@@ -15,6 +17,7 @@ const date = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('
 const errorText = e => e.response?.data?.message || 'Could not connect. Please retry.'
 
 export default function GrowthBrief({ b, compact = false }) {
+  const [model,chooseModel]=useState('')
   const [brief, setBrief] = useState(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
@@ -44,9 +47,11 @@ export default function GrowthBrief({ b, compact = false }) {
     finally { setBusy('') }
   }
   async function advise() {
+    const approval=approveModel(brief.advisor?.choices,model,'Share the business category, city, offerings, goal and task metrics.')
+    if(!approval)return
     setBusy('advisor'); setNotice('')
     try {
-      const r = await api.post(path + '/advisor', { goal }, { timeout: 35000 })
+      const r = await api.post(path + '/advisor', { goal, ...approval }, { timeout: 35000 })
       setBrief(old => ({ ...old, advisor: { ...old.advisor, latest: r.data.data } }))
       setNotice('Your advisor priorities are ready.')
     } catch (e) { setNotice(errorText(e)) }
@@ -79,6 +84,7 @@ export default function GrowthBrief({ b, compact = false }) {
     {!compact && <div className="gh-panel gvb-advisor">
       <div className="gh-between"><h2><Sparkles size={19}/> AI Growth Advisor</h2>{usage && <span>{usage.remaining}/{usage.limit} requests left today</span>}</div>
       <p>Choose a business goal. The configured AI model prioritises existing evidence-based tasks using your business category, offerings, aggregate metrics and task categories. Lead contact details, notes and raw AI responses are not sent.</p>
+      <ModelChoice options={advisor?.choices} selected={model} choose={chooseModel} disabled={Boolean(busy)}/>
       <div className="gvb-controls"><label htmlFor="growth-goal">Growth goal</label><select id="growth-goal" value={goal} onChange={e => setGoal(e.target.value)}>{goals.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
         <button className="gvb-primary" disabled={!brief.active || !advisor?.configured || !usage?.remaining || !brief.actions.length || loading || Boolean(busy)} onClick={advise}><Sparkles size={16}/>{busy === 'advisor' ? 'Preparing advice…' : 'Ask advisor'}</button>
       </div>

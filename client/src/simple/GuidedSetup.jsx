@@ -1,3 +1,10 @@
+import DesignPicker from './DesignPicker'
+import {StoreSample} from './ChannelChoice'
+import {designLabels} from './presentation.mjs'
+import {firstWords} from './firstWords.mjs'
+import {setupApproval} from '../v2/modelChoice.mjs'
+import {boundBrief} from '../v2/paths.mjs'
+import Nearby from '../v2/Nearby'
 import {conversation} from './entryConversation.mjs'
 import {ShopDesign} from './ShopPreview'
 import {readPreview,clearPreview} from './shopHandoff.mjs'
@@ -36,7 +43,7 @@ function loadDraft(key,language,adaptive) {
   } catch { return fallback }
 }
 
-export default function GuidedSetup({FullSetup}) {
+export default function GuidedSetup({FullSetup,review}) {
   const {user,workspace,refreshUser}=useAuth()
   const navigate=useNavigate()
   const key=draftKey(user.id || user._id,workspace.id)
@@ -47,7 +54,7 @@ export default function GuidedSetup({FullSetup}) {
     const language=workspace.guidedLanguage||readExperiencePreference(user,workspace).language
     const saved=loadDraft(key,language,adaptive)
     if(managed){
-      const preview=workspace.guidedStart==='local'&&readPreview(sessionStorage,key)
+      const preview=review||(workspace.guidedStart==='local'&&readPreview(sessionStorage,key))
       if(preview)return preview
       if(saved.step==='review')return saved
       return {...saved,step:'details',language:!saved.name&&workspace.guidedLanguage?workspace.guidedLanguage:saved.language}
@@ -72,6 +79,14 @@ export default function GuidedSetup({FullSetup}) {
   const t=labels(language)
   const guide=conversation(language)
   const choices=draft.siteChoices||[]
+  const [entry]=useState(()=>managed&&workspace.guidedStart==='local'?(draft.channel?{channel:draft.channel}:boundBrief(sessionStorage,key,'local')):null)
+  const workOnly=entry?.channel==='work'
+  const storeOptions=entry?.channel==='store'?workspace.simpleSetup.storeDesign?.options:null
+  const [picked,pick]=useState(null)
+  const [recent,remember]=useState(null)
+  const [designing,designBusy]=useState(false)
+  const identity=JSON.stringify([name,city,offer,category,language])
+  const active=picked?.identity===identity?picked.style:null
   const title=preview?'sample':step==='intent'?'title':step==='details'?'shop':'review'
   const index=['intent','details','review'].indexOf(step)
   useEffect(()=>()=>flight.current?.abort(),[])
@@ -82,6 +97,7 @@ export default function GuidedSetup({FullSetup}) {
     if (!current()) return setWarning('expired')
     if ([changes.category,changes.about].some(value=>value&&sensitive(value))) return setWarning('sensitive')
     const next={...draft,...changes}
+    if(['name','city','offer','category','language'].some(k=>Object.hasOwn(changes,k)&&changes[k]!==draft[k]))pick(null)
     if(managed)clearPreview(sessionStorage)
     setDraft(next)
     setWarning('')
@@ -99,6 +115,7 @@ export default function GuidedSetup({FullSetup}) {
     if (!confirm(t.clearAsk)) return
     try {localStorage.removeItem(key)} catch {setStorage(false);return}
     if(managed)clearPreview(sessionStorage)
+    pick(null);remember(null)
     setDraft({...emptyDraft(language),step:managed?'details':'intent'})
     setSuggestions([])
     setWarning('')
@@ -140,6 +157,8 @@ export default function GuidedSetup({FullSetup}) {
     if (flight.current) return
     if (!current()) return setWarning('expired')
     if (!validDetails(draft) || (action==='save'&&!category.trim())) return setWarning('invalid')
+    const approval=action==='suggest'?setupApproval(workspace.simpleSetup.setupChoice,language,[name,city,'India',offer,language]):{}
+    if(!approval)return
     const controller=new AbortController()
     flight.current=controller
     setSaving(action)
@@ -147,7 +166,7 @@ export default function GuidedSetup({FullSetup}) {
     const config={signal:controller.signal,expectedSession:session}
     try {
       if (action==='suggest') {
-        const {data}=await api.post('/businesses/setup-suggestions',{name,city,country:'India',services:offer,language},config)
+        const {data}=await api.post('/businesses/setup-suggestions',{...approval,name,city,country:'India',services:offer,language},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         const choices=data.data?.categories || []
         setSuggestions(choices)
@@ -155,7 +174,7 @@ export default function GuidedSetup({FullSetup}) {
         setProposed(description)
         if (!choices.length && !description) setWarning('unavailable')
       } else {
-        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(managed?{siteChoices:choices,preferredDesign:draft.preferredDesign}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
+        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(managed?{siteChoices:choices,...(entry?{entryChannel:entry.channel}:{}),preferredDesign:active?.design||draft.preferredDesign,...(active?{firstPresentation:active}:{})}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         if (!data.businessId) throw Error()
         finish(data)
@@ -170,7 +189,7 @@ export default function GuidedSetup({FullSetup}) {
     }
   }
   if (alternate) return <FullSetup initialType={alternate} initialLanguage={language} onBack={()=>setAlternate('')}/>
-  const busy=Boolean(saving)
+  const busy=Boolean(saving)||designing
   const back=()=>preview?setPreview(false):update({step:index===2?'details':'intent'})
   return <SetupFrame {...{t,language,busy}} setLanguage={value=>update({language:value})}
     title={businessEntry?t[step]:name || t.local} subtitle={businessEntry?t.assistant:city||'India'}>
@@ -181,7 +200,7 @@ export default function GuidedSetup({FullSetup}) {
           {!preview&&<div aria-hidden="true">{[0,1,2].map(n=><i key={n} data-done={index>=n}/>)}</div>}
         </div>
         <h1 ref={heading} tabIndex={-1}>{t[title]}</h1>
-        {credits&&!preview&&index>0&&<div className="gs-credits"><small>{t.credits} <strong>{credits.remaining} / {credits.limit}</strong></small><small>{t.free}</small></div>}
+        {credits&&!preview&&index>0&&<div className="gs-credits"><small>{t.credits} <strong>{credits.remaining} / {credits.limit}</strong></small><small>{storeOptions?.length?guide.creditHint:t.free}</small></div>}
         {preview?<div className="gs-preview">
           <p>{t.sampleNote}</p>
           <div className="gs-proof"><strong>Sharma Kirana</strong><span><MapPin size={15}/>Mathura</span><p>{t.example}</p></div>
@@ -202,10 +221,17 @@ export default function GuidedSetup({FullSetup}) {
         </>:step==='details'?<>
           <ShopChat {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
-          {managed?<ShopDesign {...{draft,update,busy}}/>:
+          {managed&&!workOnly?<ShopDesign channel={entry?.channel} {...{draft,update,busy}}>
+            {storeOptions?.length?active?<StoreSample w={{...firstWords(language),change:designLabels(language).edit}} {...{name,city,language}} work={offer}
+              edit={()=>{if(!busy)pick(null)}} presentation={active}/>:
+             <DesignPicker key={language+offer} work={offer} channel="store" options={storeOptions} initial
+              {...{name,city,session,language,recent,remember,refresh}} disabled={busy} onBusy={designBusy}
+              onPick={style=>pick({style,identity})}/>:null}
+          </ShopDesign>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
+          {!workOnly&&workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>
-          {workspace.simpleSetup.ai&&<div className="gs-suggest">
+          {!workOnly&&workspace.simpleSetup.ai&&<div className="gs-suggest">
             <button type="button" disabled={busy||credits?.remaining===0} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}{credits&&" · 1 credit"}</button>
             <small>{t.consent}</small>
             <div>{suggestions.map(value=><button key={value} type="button" aria-pressed={category===value} disabled={busy} onClick={()=>update({category:value})}>{value}</button>)}</div>
@@ -214,7 +240,7 @@ export default function GuidedSetup({FullSetup}) {
             </section>}
           </div>}
           {about&&<label>{t.about}<textarea disabled={busy} maxLength={500} rows={3} value={about} onChange={e=>update({about:e.target.value})}/></label>}
-          {managed&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{guide.hold}</p>}
+          {managed&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{workOnly?t.privacy:entry?.channel==='store'?firstWords(language).storeHold:guide.hold}</p>}
           {!managed&&<p className="gs-private"><LockKeyhole size={16}/>{t.privacy}</p>}
           <button type="button" className="gs-primary" disabled={busy} onClick={()=>submit('save')}>{saving==='save'?t.loading:t.confirm}<ArrowRight size={18}/></button>
         </>}

@@ -1,0 +1,23 @@
+.gb-writer{max-width:100%;min-width:0;margin:16px 0;background:var(--panel,#fff);color:var(--ink,#192643);border:1px solid var(--edge,#ccd2e1);border-radius:18px;padding:15px;overflow-wrap:anywhere;font:inherit}
+.gb-writer>summary{list-style:none;display:flex;align-items:center;min-height:44px;gap:10px;font-weight:680;cursor:pointer}
+.gb-writer>summary::-webkit-details-marker{display:none}
+.gb-writer>summary span{margin-left:auto;font-size:13px;font-weight:550}
+.gb-writer>summary:after{content:'+';font-size:22px}
+.gb-writer[open]>summary:after{content:'−'}
+.gb-writer .gb-writing,.gb-writer .gb-decide{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:8px}
+.gb-writer .gb-writing label,.gb-writer .gb-writing p,.gb-writer h3,.gb-writer>p{margin:0;line-height:1.55;color:inherit}
+.gb-writer .gb-writing p,.gb-writer .gb-share{font-size:14px}
+.gb-writer .gb-writing input[type=text]{width:100%;margin-top:6px;min-height:46px;padding:9px;border-radius:10px;font-size:16px;border:1px solid var(--edge,#ccd2e1);color:inherit;background:transparent}
+.gb-writer .gb-writing .gb-suggestion{display:flex;align-items:flex-start;gap:12px;cursor:pointer;border:1px solid var(--edge,#ccd2e1);padding:14px;border-radius:15px;text-align:left;font-size:15px}
+.gb-writer .gb-suggestion input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none;margin:2px 0;accent-color:#6044cd}
+.gb-writer .gb-suggestion span{display:grid;min-width:0;gap:6px;font-weight:400}
+.gb-writer .gb-suggestion small{display:block;font-size:12px;font-weight:500;opacity:.85}
+.gb-writer .gb-suggestion:has(:checked),.gb-writer .gb-share{background:color-mix(in srgb,#795dde 9%,transparent);border-color:#8874e3}
+.gb-writer .gb-share{padding:12px;border-radius:12px}
+.gb-writer .gb-share b{display:block;margin:5px 0}
+.gb-writer button[type=button]{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 12px;background:transparent;color:inherit;border-radius:12px;border:1px solid var(--edge,#ccd2e1);font:inherit;font-weight:600}
+.gb-writer button.gb-apply{background:#5940bb;color:#fff;border-color:transparent}
+.gb-writer button:disabled{opacity:.57}
+.gb-writer :is(summary,input,button){scroll-margin-block:130px 105px}
+.gb-writer :focus-visible{outline:3px solid #9b86fa;outline-offset:2px}
+@media(min-width:760px){.gb-writer .gb-decide{grid-template-columns:1fr 1fr}.gb-writer .gb-writing{gap:14px}}

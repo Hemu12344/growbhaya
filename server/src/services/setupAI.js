@@ -1,3 +1,4 @@
+import {decideModel,routedText} from './modelRouting.js'
 import {budgeted} from './aiSpend.js'
 import {meteredDraft} from './shopCredits.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
@@ -55,16 +56,17 @@ export function setupProvider(e=process.env){
 export async function suggest(req,res){
  const b=input(req.body)
  if(!req.workspaceId||!b)return failure(res,400,'Enter business name, country and city.')
- const {provider,key,model}=setupProvider()
- if(!key||!model)return failure(res,503,'Setup AI is not configured. You can fill in the form manually.')
+ const config=decideModel(req,req.body.approval,setupProvider,'setup')
+ const {provider,key,model,workspace}=config||{}
+ if(!model||(!workspace&&!key))return failure(res,503,'Setup AI is not configured. You can fill in the form manually.')
  const now=Date.now(), ws=String(req.workspaceId)
- const id=createHash('sha256').update(JSON.stringify([ws,provider,model,b])).digest('hex')
+ const id=createHash('sha256').update(JSON.stringify([ws,provider,model,config.version,b])).digest('hex')
  for(const [k,v] of cache)if(v.until<=now)cache.delete(k)
  if(req.body.regenerate!==true&&cache.has(id))return res.json({success:true,data:cache.get(id).data})
  try{
   if(!await SetupBudget.reserve(ws,'suggestions'))
    return failure(res,429,'Suggestion limit reached. Continue manually or try later.')
-  const work=()=>generate(b,provider,model,key)
+  const work=async()=>workspace?parse(await routedText(config,instructions+JSON.stringify(b),'setup')):generate(b,provider,model,key)
   const data=req.workspace && simpleSetupEnabled(ws)?await meteredDraft(req,'suggest',provider,b,work):await work()
   if(!data)return failure(res,429,'Limit reached or request already received.')
   if(cache.size>=500)cache.delete(cache.keys().next().value)

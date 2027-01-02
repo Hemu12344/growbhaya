@@ -1,3 +1,4 @@
+import {trades} from './tradeDirections.mjs'
 import {sections,isStore} from './pageComposition.mjs'
 
 export const fields={
@@ -8,10 +9,13 @@ export const fields={
  grid:['list','tiles','feature'],
  frame:['soft','arch','round','cut']
 }
+export const storeFields={
+ art:['craft','food','retail','beauty','care','fashion','fitness','learn','service','other',...Object.keys(trades)],
+ cover:['showcase','monogram','statement'],spacing:['airy','compact']}
 export const validInvitation=value=>typeof value==='string'&&value.trim().length>=2&&value.length<=40&&
  /^[\p{L}\p{M} '?&’–-]+$/u.test(value)&&/\p{L}/u.test(value)&&
  !/(?:password|passcode|otp\b|aadha{0,2}r|आधार|ओटीपी|पासवर्ड|api[ _-]?key)/iu.test(value)
-export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation')&&
+export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation'||(Object.hasOwn(storeFields,key)&&storeFields[key].includes(p[key])))&&
  (p.invitation===undefined||validInvitation(p.invitation))&&
  Object.entries(fields).every(([key,list])=>list.includes(p[key])))
 export const validSet=rows=>Array.isArray(rows)&&rows.length===3&&rows.every(validPresentation)&&
@@ -63,6 +67,20 @@ export function dress(profile,p,access){
  return next
 }
 const words={
+ art:['Artwork','चित्र','Artwork'],
+ cover:['Store header','दुकान का हेडर','Store header'],
+ showcase:['With artwork','चित्र के साथ','Artwork ke saath'],
+ monogram:['Initial','पहला अक्षर','Pehla akshar'],
+ statement:['Large type','बड़े अक्षर','Bade akshar'],
+ spacing:['Item spacing','सामान के बीच दूरी','Items ki spacing'],
+ airy:['Spacious','खुला','Khula'],
+ compact:['Compact','पास-पास','Paas paas'],
+ close:['Close designer','डिज़ाइन बंद करें','Designer band karein'],
+ storeAi:['Design my store with AI','AI से दुकान डिज़ाइन करें','AI se store design karein'],
+ storeHint:['Try “highlight my collection in warm colours”','जैसे “मेरे कलेक्शन को सुनहरे रंग में दिखाएँ”','Jaise “meri collection ko warm colours mein dikhao”'],
+ products:['Product names','सामान के नाम','Items ke naam'],
+ manualPick:['Choose a starter design','शुरुआती डिज़ाइन चुनें','Starter design chunein'],
+ retry:['Settings changed. Refresh to check the available models.','सेटिंग बदली है। उपलब्ध मॉडल देखने के लिए पेज रीफ़्रेश करें।','Settings badli hain. Models dekhne ke liye refresh karein.'],
  title:['Design for your business','आपके काम के लिए डिज़ाइन','Aapke kaam ke liye design'],
  invitation:['Enquiry button','पूछताछ का बटन','Enquiry button'],
  invalid:['Use words only, up to 40 characters.','सिर्फ़ शब्द लिखें, ४० अक्षर तक।','Sirf words likhein, 40 characters tak.'],

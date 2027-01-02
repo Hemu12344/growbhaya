@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {change,initialListing,marketPlan,hasMarket,enquiryNotes,enquiry} from '../src/services/localMarket.js'
+import {cataloguePreview,change,initialListing,marketPlan,hasMarket,enquiryNotes,enquiry} from '../src/services/localMarket.js'
 import {designAccess,premiumError} from '../src/services/premiumWebsite.js'
 import {rehearsalAvailable} from '../src/services/managedVerification.js'
 const workspace={status:'active',guidedStart:'local',plan:'trial',trialEndsAt:new Date('2027-02-01')}
@@ -64,4 +64,27 @@ test('Premium layouts are authorized on current paid status, including downgrade
   assert.equal(premiumError(showcase,'advanced',account('enterprise')),null)
   assert.ok(premiumError(showcase,'advanced',{...account('enterprise'),paidEndsAt:new Date(0)}))
   assert.ok(premiumError({...showcase,enabled:false},'advanced',account('enterprise')))
+})
+test('private store preview copies only valid items with aligned fixed INR prices and reports every omission',()=>{
+ const original={
+  name:'धरती साथी',catalogue:[' Tea ','tea','Rice','Cloth','x'.repeat(51),'contact@example.invalid','Oil','Soap','Bread','Tel 1234567','https://example.invalid'],
+  prices:['₹१,२३४.५०','₹५','₹1,00,000','₹10/kg','','','₹30–50','0.07','60'],photos:['private'],whatsapp:'private',address:'private'
+ }
+ const shop={name:'Shop',city:'Jaipur'}
+ const copy=structuredClone(original)
+ assert.deepEqual(cataloguePreview(original,shop,'hi',5),{
+  draft:{name:'धरती साथी',city:'Jaipur',language:'hi',items:[
+   {name:'Tea',price:123450},{name:'Rice',price:10000000},{name:'Cloth',price:null},{name:'Oil',price:null},{name:'Soap',price:7}
+  ]},transfer:{omitted:6,ask:2}
+ })
+ assert.deepEqual(original,copy)
+ assert.equal(cataloguePreview(original,shop,'hi',100).draft.items.length,6)
+})
+test('malformed, free, out-of-bounds and ambiguous prices require owner review',()=>{
+ for(const price of ['₹0','1.234','1,2','1e3','₹ 10,00,001','₹-5','15 / pack',5,null,'USD 10']){
+  const result=cataloguePreview({name:'<b>',catalogue:['Paint'],prices:[price]},{name:'Studio',city:'Agra'},undefined,5)
+  assert.equal(result.draft.name,'Studio')
+  assert.equal(result.draft.items[0].price,null)
+  assert.deepEqual(result.transfer,{omitted:0,ask:1})
+ }
 })

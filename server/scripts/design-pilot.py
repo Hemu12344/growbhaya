@@ -1,0 +1,256 @@
+"""A locked local owner tries the customer path in a private draft."""
+import json
+import os
+import re
+import shutil
+import sys
+from playwright.sync_api import sync_playwright,expect
+
+data=json.load(sys.stdin)
+base=data["base"]
+assert re.fullmatch(r'http://127\.0\.0\.1:\d+',base)
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    for sample in data['samples']:
+        trial=sample['tier']=='Basic'
+        preview=browser.new_page(viewport={"width":320,"height":900},reduced_motion="reduce")
+        preview.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+        preview.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(sample["token"])+")")
+        preview.goto(base+"/dashboard/presence?business="+sample["business"])
+        banner=preview.locator(".ds-direction")
+        expect(banner).to_contain_text(sample['tier'])
+        expect(banner.locator(".ds-providers span")).to_have_count(1 if trial else 2)
+        expect(banner.locator("a")).to_have_attribute("href","/dashboard/subscription")
+        banner.get_by_role("button",name="Compare designs").click() # Browser dismisses consent.
+        expect(banner).to_contain_text("Compare designs")
+        sample_run=preview.locator(".ds-run")
+        sample_run.locator(".ds-run-items button").first.click()
+        sample_run.get_by_role("button",name="Ask about this").click()
+        expect(sample_run).to_contain_text("follow-up")
+        assert preview.locator(".gs-designer").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if os.getenv("SCREEN_DIR"):
+            preview.set_viewport_size({"width":390,"height":950})
+            preview.locator(".gs-designer").screenshot(style=".gv-top,.gv-simple-bottom{visibility:hidden!important}",
+                path=os.path.join(os.environ["SCREEN_DIR"],sample["tier"]+".png"))
+        expect(preview.locator(".pc-start")).to_have_count(0)
+        preview.close()
+    page=browser.new_page(viewport={"width":390,"height":900},reduced_motion="reduce")
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+    page.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(data["token"])+")")
+    dialogs=[]
+    def accept(d):
+        dialogs.append(d.message)
+        d.accept()
+    page.on("dialog",accept)
+    page.set_default_timeout(9000)
+    page.goto(base+"/dashboard/presence?business="+data["business"])
+    panel=page.locator(".ds-direction")
+    try:
+        expect(panel).to_contain_text("Luxury")
+        expect(page.locator(".gs-industry strong")).to_contain_text("Ceramics")
+        category=page.locator(".gs-industry select")
+        category.select_option("beauty")
+        goals=page.locator(".vt-goals")
+        goals.get_by_role("button",name="Appointment requests").click()
+        expect(goals).to_contain_text("You confirm each request")
+        preview=page.locator(".gs-full-site")
+        expect(preview.locator(".bv")).to_have_attribute("data-kind","beauty")
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Request a visit")
+        expect(preview.locator(".pw-shop-bottom")).to_have_count(0)
+        expect(page.locator(".vt-options")).to_have_count(0)
+        goals.get_by_role("button",name="Also sell products").click()
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Visit the store")
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Request a visit")
+        expect(page.locator(".vt-options")).to_be_visible()
+        category.select_option("food")
+        goals.get_by_role("button",name="Enquiries").click()
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Explore menu")
+        category.select_option("service")
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Request a quote")
+        category.select_option("stay")
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Ask about dates")
+        expect(preview.locator(".bv .ds-cta")).to_contain_text("Rooms & stays")
+        category.select_option("craft")
+        goals.get_by_role("button",name="Product orders").click()
+        page.locator(".vt-options").get_by_role("button",name="Pickup only").click()
+        panel.get_by_role("button",name="Compare designs").click()
+        expect(panel).to_contain_text("Choose your favourite",timeout=16000)
+        assert all(n in dialogs[-1] for n in ["Gemini","OpenAI","Claude","Perplexity"])
+        expect(page.locator(".gs-save")).to_be_disabled()
+        page.locator(".gs-templates button").filter(has_text="OpenAI").click()
+        cover=page.locator(".gs-full-site .ds-cover")
+        expect(cover).to_have_attribute("data-rhythm","true")
+        expect(cover).to_have_attribute("data-motion","curtain")
+        panel.get_by_role("button",name="Original").click()
+        assert cover.get_attribute("data-rhythm") is None
+        panel.get_by_role("button",name="Refined").click()
+        run=page.locator(".ds-run")
+        for width in [320,390,1280]:
+            page.set_viewport_size({"width":width,"height":960})
+            page.evaluate("document.fonts.ready")
+            for node in [".gs-designer",".gs-templates",".ds-run",".ds-direction"]:
+                assert page.locator(node).evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(width,node)
+            if os.getenv("SCREEN_DIR"):
+                page.locator(".gs-designer").screenshot(style=".gv-top,.gv-simple-bottom{visibility:hidden!important}",path=os.path.join(os.environ["SCREEN_DIR"],"studio"+str(width)+".png"))
+        run.get_by_role("button",name="Clay bowls").click()
+        run.get_by_role("button",name="Add to basket").click()
+        expect(run).to_contain_text("confirm availability")
+        run.get_by_role("button",name="Start again").click()
+        page.locator(".gv-lang").select_option("hi")
+        expect(run).to_contain_text("ग्राहक बनकर देखें")
+        page.locator(".gv-lang").select_option("hinglish")
+        expect(run).to_contain_text("Customer bankar dekhein")
+        page.evaluate("""window.SpeechRecognition=class {
+          start(){this.onresult({results:[[{transcript:'Handmade in Jaipur', confidence:.91}]]}); this.onend()}
+          abort(){}
+        }; void 0""")
+        page.locator(".pc-start").click()
+        editor=page.locator("dialog.pc")
+        frame=page.frame_locator(".pc-frame")
+        heading=frame.locator(".ds-cover h1")
+        expect(heading).to_be_visible()
+        initial=heading.inner_text()
+        def press(text):
+            editor.get_by_role("button",name=text,exact=True).click()
+        press("Bolein")
+        expect(heading).to_have_text("Handmade in Jaipur")
+        press("Wapas")
+        expect(heading).to_have_text(initial)
+        press("Dobara")
+        press("Hamari kahani")
+        editor.locator("textarea").fill("Small batches, fired with care.")
+        press("Dikhao Hamare baare mein")
+        expect(frame.locator(".pw-home-about")).to_be_visible()
+        press("Pehle")
+        expect(heading).to_have_text(initial)
+        expect(editor.locator("footer button")).to_be_disabled()
+        press("Baad mein")
+        press("Tablet")
+        viewport=editor.locator("iframe")
+        expect(viewport).to_have_attribute("data-device","tablet")
+        expect(editor.locator(".pc-width")).to_have_text("768 px")
+        assert 390<viewport.bounding_box()["width"]<=768
+        expect(heading).to_have_text("Handmade in Jaipur")
+        if os.getenv("SCREEN_DIR"):
+            editor.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"tablet-preview.png"))
+        press("Phone")
+        # Wait for the actual resize, including on runners that don't capture a screenshot.
+        expect(viewport).to_have_attribute("data-device","phone")
+        expect(editor.locator(".pc-width")).to_have_text("390 px")
+        assert 0<viewport.bounding_box()["width"]<=390
+        press("Full width")
+        expect(viewport).to_have_attribute("data-device","wide")
+        press("Heading")
+        for width in [1280,390,320]:
+            page.set_viewport_size({"width":width,"height":900})
+            expect(heading).to_have_text("Handmade in Jaipur")
+            for area in [editor,editor.locator(".pc-edit"),frame.locator("html")]:
+                assert area.evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(width,area)
+            if os.getenv("SCREEN_DIR"):
+                if width<800:
+                    expect(heading).to_be_in_viewport()
+                page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"editor"+str(width)+".png"),animations="disabled")
+        page.set_viewport_size({"width":1280,"height":940})
+        style=editor.locator(".vt-style").first
+        style.locator("summary").click()
+        style.get_by_role("button",name="Float",exact=True).click()
+        expect(frame.locator(".bv")).to_have_attribute("data-motion","drift")
+        assert frame.locator(".bv-window>svg").evaluate("e=>getComputedStyle(e).animationName")=="none"
+        press("Wapas")
+        expect(frame.locator(".bv")).to_have_attribute("data-motion","curtain")
+        press("Dobara")
+        style.get_by_role("button",name="Badami",exact=True).click()
+        if os.getenv("SCREEN_DIR"):
+            frame.locator("body").evaluate("e=>window.scrollTo(0,0)")
+            editor.locator(".pc-edit").evaluate("e=>e.scrollTop=0")
+            page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"visual-editor.png"),animations="disabled")
+        style.locator("summary").click()
+        press("Page jodein")
+        press("Suggested pages banayein · 3")
+        expect(editor.locator(".pt-picker option")).to_have_count(4)
+        press("Wapas")
+        expect(editor.locator(".pt-picker option")).to_have_count(1)
+        press("Page jodein")
+        press("Collection")
+        title=frame.locator(".sp h1")
+        expect(title).to_be_visible()
+        title.click()
+        editor.locator("textarea").fill("Everyday stoneware")
+        expect(title).to_have_text("Everyday stoneware")
+        press("Search preview")
+        editor.locator("textarea").fill("Clay bowls and stoneware cups from Mitti House, Jaipur.")
+        expect(editor.locator(".pt-search")).to_contain_text("Everyday stoneware")
+        press("Design")
+        press("Studio")
+        expect(frame.locator(".sp")).to_have_attribute("data-look","studio")
+        press("Neela")
+        press("Page ke sections")
+        editor.locator(".pt-category select").select_option("Tableware")
+        expect(frame.locator(".sp-store")).not_to_contain_text("Gift hamper")
+        rows=editor.locator(".pt-block")
+        expect(rows).to_have_count(2)
+        rows.nth(0).drag_to(rows.nth(1))
+        expect(frame.locator(".sp-block").first).to_have_attribute("data-kind","visit")
+        press("Wapas")
+        expect(frame.locator(".sp-block").first).to_have_attribute("data-kind","catalogue")
+        press("Dobara")
+        press("Sawaal")
+        editor.locator("textarea").fill("What can I order?")
+        editor.locator(".pt-inline").get_by_role("button",name="Text",exact=True).first.click()
+        editor.locator("textarea").fill("Choose cups, bowls or serving platters.")
+        expect(frame.locator(".sp-block").last).to_contain_text("serving platters.")
+        press("Copy banayein")
+        editor.locator("textarea").fill("The gifting edit")
+        press("Design")
+        press("Market")
+        press("Hara")
+        press("Page ke sections")
+        editor.locator(".pt-category select").select_option("Gifts")
+        expect(frame.locator(".sp-store")).to_contain_text("Gift hamper")
+        expect(frame.locator(".sp-store")).not_to_contain_text("Stoneware cups")
+        expect(frame.locator(".sp")).to_have_attribute("data-palette","leaf")
+        editor.get_by_label("Pages",exact=True).select_option("page-catalogue")
+        expect(title).to_have_text("Everyday stoneware")
+        press("Design")
+        press("Journal")
+        press("Mitti")
+        press("Bada preview")
+        assert editor.locator("iframe").bounding_box()["width"]>1100
+        press("Editor kholein")
+        frame.locator(".sp-store").get_by_role("button",name="Cart mein jodein").click()
+        frame.get_by_role("button",name="+ Stoneware cups",exact=True).click()
+        expect(frame.locator(".ps-total")).to_contain_text("1,300")
+        frame.locator(".sp-store").get_by_role("button",name="Cart dekhein").click()
+        expect(frame.locator(".ps-total")).to_contain_text("1,300")
+        assert page.evaluate("Object.keys(localStorage).every(k=>!k.startsWith('growbhaya-cart:'))")
+        editor.get_by_label("Pages",exact=True).select_option("page-catalogue")
+        press("Design")
+        for width in [1280,390,320]:
+            page.set_viewport_size({"width":width,"height":940})
+            expect(title).to_be_in_viewport()
+            for area in [editor,editor.locator(".pc-edit"),frame.locator("html")]:
+                assert area.evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(width,area)
+            if os.getenv("SCREEN_DIR"):
+                page.mouse.move(1,1)
+                page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"pages"+str(width)+".png"),animations="disabled")
+        with page.expect_response(lambda r:r.request.method=="PUT" and "/presence/manage/" in r.url) as saved:
+            press("Private draft save karein")
+        assert saved.value.status==201,saved.value.status
+        expect(panel).to_have_count(0)
+        page.set_viewport_size({"width":390,"height":940})
+        page.goto(base+"/dashboard?business="+data["business"])
+        expect(page.locator(".mc-hero a")).to_have_attribute("href",re.compile("tool=orders"))
+        expect(page.locator(".mc-home .mc-actions a[href*='tool=products']")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        if os.environ.get("SCREEN_DIR"):
+            page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"orders390.png"),animations="disabled")
+        assert len(dialogs)==3 and not errors,errors
+    except Exception:
+        print(page.locator("body").inner_text()[:850],errors)
+        if os.getenv("SCREEN_DIR"):
+            page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"failure.png"))
+        raise
+    finally:
+        browser.close()

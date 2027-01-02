@@ -46,6 +46,7 @@ export default function SeoLab({b}){
  return <div className="gvstudio seolab">
  <div className="gvbar"><h2>Website checks</h2>{allowed&&b.website&&<button disabled={busy} className="gvsave" onClick={audit}>{busy?'Loading…':a?'Recheck website':'Audit website'}</button>}</div>
  <p>{b.website||'No website saved. Prepare your search preview below.'}</p>
+ {allowed&&<Link to={'/dashboard/geo?business='+encodeURIComponent(b._id)}>Compare website checks with AI mentions and competitors →</Link>}
  {!b.website&&<Link to="/dashboard/businesses">Add website</Link>}
  {allowed===false&&<p>Live checks require active Starter or higher access. <Link to="/dashboard/subscription">View plans</Link></p>}
  {notice&&<p role="alert">{notice}</p>}

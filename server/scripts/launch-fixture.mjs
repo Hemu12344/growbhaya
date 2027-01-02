@@ -1,7 +1,7 @@
 import businesses from '../src/routes/business.routes.js'
 import assert from 'node:assert/strict'
 import {Buyer} from '../src/services/storeBuyer.js'
-import { createHmac, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import express from 'express'
@@ -37,7 +37,7 @@ async function request(path, status, { method = 'GET', body, token, buyer } = {}
   })
   const raw = await res.text()
   assert.equal(res.status, status, method + ' ' + path + ': ' + raw)
-  return raw ? JSON.parse(raw) : null
+  return raw && res.headers.get('content-type')?.includes('application/json') ? JSON.parse(raw) : null
 }
 const id = () => new mongoose.Types.ObjectId()
 const ref = () => randomBytes(16).toString('hex')
@@ -158,6 +158,38 @@ try {
   await request(a.public+'/buyer/address',200,{buyer,method:'PUT',body:{address:'Synthetic address'}})
   const cancelPayload={...payload,reference:ref(),items:[{productId:larger._id,quantity:1}]}
   await request(a.public+'/orders',201,{method:'POST',body:cancelPayload,buyer})
+  const signedLookup={reference:cancelPayload.reference,phone}
+  const other=randomBytes(32).toString('hex')
+  await Buyer.create({workspaceId:a.workspaceId,businessId:a.businessId,email:'other@example.invalid',
+    sessionHash:createHash('sha256').update(other).digest('hex'),sessionExpires:new Date(Date.now()+60000)})
+  const signedOrder=await StoreOrder.findOne({reference:cancelPayload.reference}).lean()
+  const areaPath=a.manage+'/orders/'+signedOrder._id+'/delivery-update'
+  process.env.STORE_DELIVERY_UPDATES_WORKSPACES=String(a.workspaceId)
+  const refresh={action:'refresh',approved:true,version:0,area:{lat:27.4951,lng:77.6742}}
+  const asOwner={token:a.owner,method:'POST',body:refresh}
+  await request(areaPath,409,asOwner)
+  await StoreOrder.updateOne({_id:signedOrder._id},{$set:{status:'confirmed',deliveryProgress:'outForDelivery',fulfillmentMethod:'delivery'}})
+  await request(areaPath,200,asOwner)
+  await request(areaPath,409,asOwner)
+  const trackAccount=(token,status)=>request(a.public+'/orders/track',status,{buyer:token,method:'POST',body:signedLookup})
+  await trackAccount(null,404)
+  await trackAccount(other,404)
+  const liveArea=(await trackAccount(buyer,200)).data.deliveryUpdate
+  assert.equal(liveArea.refreshing,true)
+  assert.deepEqual(liveArea.area,{lat:27.5,lng:77.67})
+  assert.equal(Date.parse(liveArea.expiresAt)-Date.parse(liveArea.sharedAt),90000)
+  await request(areaPath,200,{...asOwner,body:{action:'remove',version:1,approved:true}})
+  assert.equal((await trackAccount(buyer,200)).data.deliveryUpdate,undefined)
+  const statusCall={method:'POST',body:{reference:cancelPayload.reference}}
+  await request(a.public+'/orders/status',404,{...statusCall,buyer:other})
+  await request(a.public+'/orders/status',200,{...statusCall,buyer})
+  await StoreOrder.updateOne({_id:signedOrder._id},{$set:{paymentMode:'live',status:'fulfilled',fulfilledAt:new Date()}})
+  await request(a.public+'/payment/status',404,{...statusCall,buyer:other})
+  await request(a.public+'/payment/status',200,{...statusCall,buyer})
+  await request(a.public+'/orders/return',404,{method:'POST',buyer:other,body:{...signedLookup,reason:'Synthetic check'}})
+  await request(a.public+'/orders/feedback',409,{method:'POST',buyer:other,body:{...signedLookup,rating:5,comment:'fixture'}})
+  await StoreOrder.updateOne({_id:signedOrder._id},{$set:{status:'pending',deliveryProgress:'preparing',fulfillmentMethod:'pickup'},$unset:{paymentMode:1,fulfilledAt:1}})
+  console.log('PASS: account-bound order, payment, feedback, return and temporary area updates')
   const account=await request(a.public+'/buyer',200,{buyer})
   assert.equal(account.address,'Synthetic address')
   assert.deepEqual(account.orders.map(o=>o.reference),[cancelPayload.reference])
@@ -182,6 +214,7 @@ try {
   console.log('PASS: reward unlock, guest rejection and refund between quote and checkout')
   await request(a.public+'/buyer/logout',204,{method:'POST',buyer})
   await request(a.public+'/buyer',403,{buyer})
+  await trackAccount(buyer,404)
   console.log('PASS: seeded buyer OTP, replay prevention, store isolation, saved address, order ownership and logout')
   const cancelOrder=await StoreOrder.findOne({reference:cancelPayload.reference})
   for(let attempt=0;attempt<2;attempt++){

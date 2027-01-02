@@ -50,3 +50,20 @@ test('unsafe staging settings stop startup without disclosing credentials',()=>{
     {RAZORPAY_KEY_ID:'rzp_live_secret'},{ANTHROPIC_API_KEY:'secret'},{OPENAI_API_KEY:'secret'},
   ])assert.throws(()=>pilotStaging({...config,...override}),err=>err.message.startsWith('Unsafe pilot')&&!err.message.includes('secret'))
 })
+test('an identified staging service cannot fall back to production CORS or inherit paid delivery keys',()=>{
+  for(const field of ['WHATSAPP_OTP_ACCESS_TOKEN','WHATSAPP_PILOT_CONNECTIONS','TWILIO_API_KEY_SECRET',
+    'AWS_SECRET_ACCESS_KEY','AWS_SESSION_TOKEN','BREVO_API_KEY','SMTP_PASS','SERPAPI_KEY']){
+    assert.throws(()=>pilotStaging({...config,[field]:'private-value'}),
+      e=>e.message.includes('Unsafe pilot')&&!e.message.includes('private-value'))
+  }
+  for(const field of ['WHATSAPP_OTP_ENABLED','WHATSAPP_OTP_LIVE_APPROVED','SMS_LIVE_APPROVED','TWILIO_VERIFY_APPROVED'])
+    assert.throws(()=>pilotStaging({...config,[field]:'true'}),/live delivery/)
+  for(const flag of ['false',undefined])
+    assert.throws(()=>pilotStaging({...config,GROWBHAYA_PILOT_STAGING:flag}),/GROWBHAYA_PILOT_STAGING/)
+})
+test('dedicated SMTP capture is allowed, ordinary mail delivery is not',()=>{
+  const mail={...config,SMTP_HOST:'sandbox.smtp.mailtrap.io',SMTP_PORT:'2525',SMTP_PASS:'fixture'}
+  assert.ok(pilotStaging(mail))
+  assert.throws(()=>pilotStaging({...mail,SMTP_HOST:mail.SMTP_HOST+'.example.org'}),/SMTP capture/)
+  assert.throws(()=>pilotStaging({...mail,SMTP_PORT:'123'}),/SMTP capture/)
+})

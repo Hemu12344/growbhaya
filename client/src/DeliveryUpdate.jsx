@@ -1,11 +1,80 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,useRef} from 'react'
 import {Clock3,MapPin,Navigation} from 'lucide-react'
 import api from './src/services/api'
 import './deliveryUpdate.css'
 
 const time=value=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value))
 const coarse=n=>Math.round(n*100)/100
+// Only while this page is visible. Do not retain a trail on the phone.
+// A closed tab may lose the withdrawal request. Each refresh expires in 90s.
+function AreaSharing({path,order,session,stop}){
+  const [message,say]=useState('Waiting for location permission…')
+  const cancel=useRef(null)
+  const finish=useRef(stop)
+  useEffect(()=>{finish.current=stop},[stop])
+  useEffect(()=>{
+    const start=Date.now()
+    let mounted=true,ended=false,sending=false,version=order.deliveryVersion||0,sent=false,next,deadline
+    const current=()=>session&&session===localStorage.getItem('rankai_token')
+    const url=path+'/orders/'+order._id+'/delivery-update'
+    async function end(reason){
+      if(ended)return
+      ended=true
+      clearTimeout(next);clearTimeout(deadline)
+      document.removeEventListener('visibilitychange',hide)
+      window.removeEventListener('pagehide',cancel.current)
+      if(sent&&!sending&&current()){
+        try{
+          await api.post(url,{action:'remove',approved:true,version},{expectedSession:session})
+          reason='Area sharing stopped. The last update was withdrawn.'
+        }catch{reason='Sharing stopped. The last update expires within 90 seconds.'}
+      }
+      if(mounted)finish.current(reason)
+    }
+    function hide(){if(document.hidden)end('Sharing stopped while hidden. The last update expires within 90 seconds.')}
+    function eligible(){
+      if(ended)return false
+      if(document.hidden||Date.now()-start>=600000||!current()){
+        end('Sharing stopped. The last update expires within 90 seconds.')
+        return false
+      }
+      return true
+    }
+    function locate(){
+      if(!eligible())return
+      navigator.geolocation.getCurrentPosition(async({coords})=>{
+        if(!eligible())return
+        const area={lat:coarse(coords.latitude),lng:coarse(coords.longitude)}
+        sending=true
+        try{
+          const r=await api.post(url,{action:'refresh',version,approved:true,area},{expectedSession:session})
+          version=r.data.data.version
+          sent=true
+          sending=false
+          if(!eligible())return
+          say('Last area sent at '+time(new Date())+'. Keep this screen open.')
+          next=setTimeout(locate,35000)
+        }catch{
+          end('Unable to refresh. Sharing stopped. The last update expires within 90 seconds.')
+        }
+      },()=>end('Could not read location. Sharing stopped.'),{enableHighAccuracy:false,maximumAge:0,timeout:12000})
+    }
+    cancel.current=()=>end('Sharing stopped. Any last update expires within 90 seconds.')
+    document.addEventListener('visibilitychange',hide)
+    window.addEventListener('pagehide',cancel.current)
+    deadline=setTimeout(cancel.current,600000)
+    locate()
+    return ()=>{
+      mounted=false
+      cancel.current()
+    }
+  },[path,order._id,order.deliveryVersion,session])
+  return <section className="delivery-editor"><strong>Sharing approximate area</strong><p role="status">{message}</p>
+    <button type="button" onClick={()=>cancel.current?.()}>Stop sharing</button></section>
+}
+
 export function DeliveryEditor({order,path,reload}) {
+  const [sharing,share]=useState(false)
   const [minutes,setMinutes]=useState('30')
   const [area,setArea]=useState(null)
   const [busy,setBusy]=useState(false)
@@ -39,6 +108,13 @@ export function DeliveryEditor({order,path,reload}) {
     }catch(err){say(err.response?.data?.message||'Could not update delivery. Check the order and retry.')}
     finally{setBusy(false)}
   }
+  function start(){
+    if(!navigator.geolocation)return say('Location unavailable.')
+    if(document.hidden||busy||!confirm('Is this device travelling with the order, with permission? Replace the estimate and share the approximate area with this signed-in buyer every 35 seconds for up to 10 minutes while visible? Each update expires after 90 seconds.'))return
+    setArea(null)
+    share(true)
+  }
+  if(sharing)return <AreaSharing {...{order,path,session}} stop={reason=>{share(false);say(reason);reload()}}/>
   const shared=!!order.deliverySharedUntil
   return <details className="delivery-editor">
     <summary><Clock3 size={17}/> {shared?'Manage delivery update':'Send an arrival estimate'}</summary>
@@ -52,6 +128,7 @@ export function DeliveryEditor({order,path,reload}) {
       <button type="button" disabled={busy} onClick={locate}>Add this device’s area</button>}
     <button type="button" disabled={busy} onClick={()=>submit('share')}>{busy?'Please wait…':'Review & share update'}</button>
     {shared&&<button type="button" disabled={busy} onClick={()=>submit('remove')}>Withdraw update</button>}
+    {order.buyerId&&<button type="button" disabled={busy} onClick={start}>Share area for up to 10 minutes</button>}
     {message&&<p role="status">{message}</p>}
   </details>
 }
@@ -61,9 +138,10 @@ export function DeliveryNotice({update}) {
   const [now,tick]=useState(()=>Date.now())
   useEffect(()=>{
     const timer=setInterval(()=>tick(Date.now()),15000)
-    return ()=>clearInterval(timer)
-  },[])
-  const {sharedAt,arrivesAt,area,expiresAt}=update
+    const expiry=setTimeout(()=>tick(Date.now()),Math.max(0,Date.parse(update.expiresAt)-Date.now())+1)
+    return ()=>{clearInterval(timer);clearTimeout(expiry)}
+  },[update.expiresAt])
+  const {refreshing,sharedAt,arrivesAt,area,expiresAt}=update
   if(now>=Date.parse(expiresAt))return <p>Update expired. Find your order again for the latest information.</p>
   const url=area&&'https://www.openstreetmap.org/export/embed.html?'+new URLSearchParams({
     bbox:[area.lng-.025,area.lat-.018,area.lng+.025,area.lat+.018].map(n=>n.toFixed(3)).join(','),
@@ -71,10 +149,10 @@ export function DeliveryNotice({update}) {
   })
   return <section className="delivery-notice">
     <span><Navigation size={16}/> Merchant update</span>
-    <h4>{now>Date.parse(arrivesAt)?'Estimate passed · check for an update':'Expected by '+time(arrivesAt)}</h4>
-    <p>Shared {time(sharedAt)}. Find your order again to refresh.</p>
+    <h4>{refreshing?'Approximate delivery area':now>Date.parse(arrivesAt)?'Estimate passed · check for an update':'Expected by '+time(arrivesAt)}</h4>
+    <p>Shared {time(sharedAt)}. {refreshing?'Expires at '+time(expiresAt)+'.':'Find your order again to refresh.'}</p>
     {area&&<>
-      <p>Last shared area, not live GPS. Opening the map shares this approximate area and your IP with OpenStreetMap.</p>
+      <p>Last shared area. Opening the map shares this approximate area and your IP with OpenStreetMap.</p>
       {open?<><iframe sandbox="allow-scripts" title="Approximate order location" src={url} referrerPolicy="no-referrer"/>
         <a href={'https://www.openstreetmap.org/?mlat='+area.lat+'&mlon='+area.lng+'#map=14/'+area.lat+'/'+area.lng}
           target="_blank" rel="noreferrer noopener">Open full map ↗</a>

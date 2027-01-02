@@ -1,0 +1,10 @@
+.ga .ga-submit.gb-whatsapp{background:#087652;color:#fff;border:1px solid #066045;box-shadow:0 5px 16px #085b3a1a;line-height:1.4;padding:12px 14px;min-height:50px;gap:9px;white-space:normal}
+.ga .ga-submit.gb-whatsapp:hover:not(:disabled){background:#06583e}
+.ga .gb-whatsapp svg{flex:none}
+.ga .gb-channel{min-height:44px;display:flex;gap:7px;align-items:center;justify-content:center;font-size:14px;font-weight:650;color:var(--purple);padding:6px;border:0;background:none}
+.ga .gb-channel-row{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.ga .gb-channel-email{width:100%;background:var(--paper);border:1px solid var(--edge);margin-top:10px;border-radius:24px;color:var(--text)}
+.ga .gb-channel-help{display:flex;align-items:start;gap:10px;border-radius:14px;background:color-mix(in srgb,#17a574 10%,var(--paper));color:var(--text);font-size:14px;line-height:1.55;padding:12px 14px;margin:8px 0}
+.ga .gb-channel-help svg{margin-top:2px;flex:none;color:#18a576}
+.ga .gb-methods{margin:14px auto 0;text-align:center;font-size:13px;line-height:1.6}
+.ga .gb-channel:focus-visible{outline:3px solid var(--purple);outline-offset:3px}

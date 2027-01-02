@@ -28,8 +28,18 @@ export async function currentBuyer(req){
   return Buyer.findOne({...req.storeScope,sessionHash:hash(token),sessionExpires:{$gt:new Date()}}).select('email address').lean()
 }
 
+// Apply this to the order query (never the payment connection or the webhook).
+// Guest orders keep the original random reference and tracking checks. A
+// linked order also requires the matching unexpired session in this store.
+export async function buyerOrderFilter(req,res){
+  res.set('Cache-Control','private, no-store')
+  const buyer=await currentBuyer(req)
+  return {buyerId:buyer?{$in:[null,buyer._id]}:null}
+}
+
 export function registerBuyerRoutes(router,{visible,publicStore,rateLimit}){
   const base='/public/:slug/buyer'
+  router.use(base,(_req,res,next)=>{res.set('Cache-Control','private, no-store');next()})
   const sendLimit=rateLimit({windowMs:900000,limit:6})
   const verifyLimit=rateLimit({windowMs:900000,limit:20})
   router.post(base+'/code',sendLimit,visible,publicStore,async(req,res)=>{

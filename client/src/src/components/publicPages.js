@@ -1,3 +1,4 @@
+import {journeys} from '../../v2/paths.mjs'
 import {
   BookOpen, Building2, CalendarCheck, ChartNoAxesCombined, CircleHelp,
   Globe2, LayoutTemplate, Megaphone, MessageCircle, MousePointerClick,
@@ -149,5 +150,5 @@ export const guides = [
 export const pageList = [
   {path:'/', name:'Growbhaya'}, {path:'/products', name:'Products'},
   {path:'/solutions', name:'Solutions'}, {path:'/pricing', name:'Pricing'},
-  ...products, ...solutions, ...resources, ...guides,
+  ...products, ...solutions, ...resources, ...guides, ...journeys,
 ]

@@ -8,7 +8,7 @@ import {useAuth} from '../src/context/authState'
 import {taskFor,canManage} from './workspace.mjs'
 import './homeAgent.css'
 
-export default function HomeAgent({t,language,dashboard=false}){
+export default function HomeAgent({t,language,dashboard=false,websiteOnly=false}){
  const [request,type]=useState('')
  const [invalid,error]=useState(false)
  const {user}=useAuth()
@@ -21,8 +21,8 @@ export default function HomeAgent({t,language,dashboard=false}){
    if(!publicLabel(brief.slice(0,60))||privateInput(brief)){error(true);return}
    const task=canManage(user)&&taskFor(brief)
    if(task==='website')return navigate(studioLink(language)+'&account=1')
-   if(task)return navigate('/start-store?lang='+language+'&task='+task)
-   if(storeRequest(brief)){
+   if(!websiteOnly&&task)return navigate('/start-store?lang='+language+'&task='+task)
+   if(!websiteOnly&&storeRequest(brief)){
     sendStoreRequest(brief)
     return navigate('/start-store?lang='+language+'&brief=1')
    }

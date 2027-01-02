@@ -1,3 +1,5 @@
+import {canvas} from './coverSchema.js'
+import {presentation} from './presentation.js'
 import {z} from 'zod'
 import {PLANS,getPlanStatus} from '../config/entitlements.js'
 import {shopLimits} from './shopCredits.js'
@@ -21,6 +23,8 @@ const label=max=>z.string().trim().min(1).max(max).refine(s=>/\p{L}/u.test(s)&&
   !/[<>@\p{Cc}\p{Cf}]|https?:|www\.|(?:\p{N}[\s.-]*){7,}/iu.test(s))
 const item=z.object({name:label(50),price:z.number().int().min(1).max(100000000).nullable()}).strict()
 export const listing=z.object({
+  canvas:canvas.refine(c=>!c.layers.some(n=>n.kind==='photo')).optional(),
+  presentation:presentation.optional(),
   name:label(120),city:label(100),language:z.enum(['en','hi','hinglish']),
   items:z.array(item).min(1).max(100).refine(rows=>new Set(rows.map(r=>r.name.normalize('NFKC')
     .toLowerCase().replace(/\s+/gu,' '))).size===rows.length),
@@ -44,7 +48,7 @@ export const change=z.discriminatedUnion('action',[
 ])
 const selection=z.object({index:z.number().int().nonnegative(),quantity:z.number().int().min(1).max(99)}).strict()
 export const enquiry=z.object({
-  id:z.uuid(),version:z.number().int().positive(),name:label(60),
+  id:z.uuid(),channel:z.enum(['qr','link']).optional(),version:z.number().int().positive(),name:label(60),
   phone:z.string().regex(/^\+91[6-9]\d{9}$/),consent:z.literal(true),
   basket:z.array(selection).min(1).max(8).refine(rows=>new Set(rows.map(r=>r.index)).size===rows.length),
 }).strict()
@@ -52,4 +56,33 @@ export function enquiryNotes(live,basket){
   if(basket.some(row=>!live.items[row.index]))return null
   return 'Store enquiry · confirm price and availability\n'+basket.map(row=>
     row.quantity+' × '+live.items[row.index].name).join('\n')
+}
+
+// One-way preview only. The shared website and market have separate revisions,
+// approvals, inventory and links. Never infer a price from a range or a unit.
+function fixedPrice(raw){
+ if(typeof raw!=='string')return null
+ const digits=raw.trim().replace(/^₹\s*/u,'').replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+ if(!/^(?:\d{1,7}|\d{1,2}(?:,\d{2}){0,2},\d{3})(?:\.\d{1,2})?$/.test(digits))return null
+ const [whole,fraction='']=digits.replaceAll(',','').split('.')
+ const price=Number(whole)*100+Number(fraction.padEnd(2,'0'))
+ return price>=1&&price<=100000000?price:null
+}
+
+export function cataloguePreview(draft,shop,language,limit){
+ const rows=Array.isArray(draft.catalogue)?draft.catalogue:[]
+ const seen=new Set()
+ const items=[]
+ let omitted=0,ask=0
+ for(const [i,name] of rows.entries()){
+  const parsed=item.safeParse({name,price:fixedPrice(draft.prices?.[i])})
+  const key=parsed.success&&parsed.data.name.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ')
+  if(!key||seen.has(key)||items.length>=limit){omitted++;continue}
+  seen.add(key)
+  items.push(parsed.data)
+  if(parsed.data.price===null)ask++
+ }
+ const validName=label(120).safeParse(draft.name)
+ return {draft:{name:validName.success?validName.data:shop.name,city:shop.city,language:language||'en',items},
+   transfer:{omitted,ask}}
 }

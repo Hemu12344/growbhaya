@@ -1,8 +1,10 @@
+import {tradeFields} from './tradeDirections.mjs'
 // Existing site layouts, ordered by merchant type and the owner's style choice.
 // The category never supplies prices, promises or invented merchandise.
 const rules=[
+  ['craft',/ceramic|clay (?:mugs?|pots?|bowls?|vases?)|pottery|stoneware|terracotta|handicraft|crafts? shop|artisan|मिट्टी के बर्तन|हस्तशिल्प|सिरेमिक|mitti ke bartan|hastshilp/i],
   ['food',/restaurant|dhaba|cafe|कॉफ़ी|कॉफी|कैफ़े|चाय|chai|coffee|café|bakery|pizza|mithai|tiffin|sweet shop|रेस्टोरेंट|बेकरी|ढाबा|मिठाई|खाना/i],
-  ['retail',/e[ -]?commerce|online (shop|store)|retail|ई-?कॉमर्स|kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
+  ['retail',/e[ -]?commerce|online (shop|store)|wholesale|थोक|retail|ई-?कॉमर्स|kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
   ['beauty',/salon|parlou?r|spa\b|barber|beauty|makeup|सैलून|ब्यूटी|पार्लर/i],
   ['fashion',/boutique|fashion|cloth|tailor|jewel|saree|कपड़|बुटीक|साड़ी|दर्जी/i],
   ['care',/doctor|clinic|dental|health|wellness|hospital|डॉक्टर|क्लिनिक|दवा/i],
@@ -10,8 +12,14 @@ const rules=[
   ['fitness',/fitness|gym|yoga|जिम|योग/i],
   ['service',/repair|service|electrician|plumb|mechanic|consult|मिस्त्री|मरम्मत|सर्विस/i],
 ]
-export const businessKind=(text)=>rules.find(([,rx])=>rx.test(text))?.[0]||'other'
+export function businessKind(text){
+  const matches=rules.filter(([,rx])=>rx.test(text))
+  // Prefer the trade itself over a generic sales channel, e.g. online fashion.
+  return (matches.find(([kind])=>kind!=='retail')||matches[0])?.[0]||'other'
+}
 const variants={
+  ...tradeFields('look'),
+  craft:['Studio','Forest','Elegant','fashion'],
   retail:['Classic','Forest','Modern','grocery'],
   food:['Restaurant','Plum','Editorial','menu'],
   fashion:['Studio','Plum','Elegant','fashion'],

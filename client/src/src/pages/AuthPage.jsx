@@ -1,5 +1,8 @@
+import {readBrief} from '../../v2/paths.mjs'
 import {shopForRegistration,forgetRegistration} from '../../studio/shopEntry.mjs'
 import SingleLogin from './SingleLogin'
+import {firstWords} from '../../simple/firstWords.mjs'
+import FirstReply from '../../simple/FirstReply'
 import ShopPreview from '../../simple/ShopPreview'
 import {emptyDraft} from '../../simple/draft.mjs'
 import {FirstQuestion,LanguageChoice,LanguageWelcome,MobileEntry} from '../../simple/EntryConversation'
@@ -23,7 +26,7 @@ import './access.css'
 import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
-const {content,dualSignup,loginMethods}=useSite()
+const {content,trialDays,firstWebsite,dualSignup,loginMethods,phoneOptions}=useSite()
 const unified=publicRollout(import.meta.env.VITE_UNIFIED_LOGIN)
 const {search,state}=useLocation()
 const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
@@ -35,19 +38,22 @@ const choice=readChoice(search)||(assisted?{intent:'local',language}:null)
 const guide=conversation(language)
 const [handoff]=useState(()=>assisted&&!content.pauseSignup&&choice?.intent==='local'&&new URLSearchParams(search).get('mode')==='register'&&shopForRegistration(state?.shopRef,language))
 useEffect(()=>{forgetRegistration()},[])
-const [path,setPath]=useState(handoff?(mobilePilot?'mobile':'professional'):'ask')
-const [shop,setShop]=useState(()=>handoff||emptyDraft(language))
+const [brief]=useState(()=>state?.v2&&choice&&readBrief(sessionStorage,choice.intent))
+const [path,setPath]=useState(brief?'professional':handoff?(mobilePilot?'mobile':'professional'):'ask')
+const [shop,setShop]=useState(()=>handoff||(brief&&choice.intent==='local'?{...emptyDraft(language),...brief,step:'review'}:emptyDraft(language)))
 const draft={...shop,language}
-const preview=path==='professional'&&choice?.intent==='local'&&shop.step==='review'?draft:null
+const preview=path==='professional'&&choice?.intent==='local'&&(shop.step==='review'||shop.firstWork)?draft:null
 function updateShop(changes){
   setShop(current=>({...current,...changes}))
 }
 const [languageChosen,setLanguageChosen]=useState(false)
 const [detail,setDetail]=useState(0)
 const [manual,showManual]=useState(false)
+const [inboxFirst,chooseInbox]=useState(false)
 const [mobileProof,setMobileProof]=useState('')
 const [expired,setExpired]=useState(false)
 function resetAccount(retry=false){
+  chooseInbox(false)
   setMobileProof('')
   showManual(false)
   setExpired(retry)
@@ -83,16 +89,17 @@ const isRegister = !content.pauseSignup && mode === 'register'
 
 const asking=assisted&&isRegister&&path==='ask'
 const mobile=mobilePilot&&path==='mobile'&&!challenge&&(mode==='login'||isRegister)
+const workPrompt=assisted&&isRegister&&path==='work'
 const designing=assisted&&isRegister&&path==='design'
 const signup=assisted&&isRegister&&path==='professional'?choice:undefined
 const welcome=asking&&!languageChosen
-const firstPhone=dualSignup&&signup?.intent==='local'&&!mobileProof
+const firstPhone=dualSignup&&signup?.intent==='local'&&!mobileProof&&!inboxFirst
 const guided=Boolean(signup)
 const localAccount=unified&&signup?.intent==='local'&&!mobilePilot
 function selectPath(intent,nextLanguage=language,go=true){
   if(loading||phoneBusy)return
   if(go){
-    setPath(intent==='local'&&!dualSignup?(mobilePilot?'mobile':'design'):intent?'professional':'later')
+    setPath(intent==='local'&&firstWebsite&&!mobilePilot?'work':intent==='local'&&!dualSignup?(mobilePilot?'mobile':'design'):intent?'professional':'later')
     setShop(emptyDraft(nextLanguage))
     resetAccount()
   }
@@ -187,6 +194,7 @@ const handleSubmit = async (event) => {
         ...(workspaceName ? {workspaceName} : {}),
         ...(signup?{signup}:{}),
         ...(mobileProof?{mobileProof}:{}),
+        ...(inboxFirst?{verifyPhoneAfterEmail:true}:{}),
       },preview)
 
       navigate(destination, {
@@ -250,12 +258,20 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
     <section>
       {assisted&&!challenge&&!welcome&&<LanguageChoice language={language} disabled={loading||phoneBusy}
         change={next=>selectPath(choice.intent,next,false)}/>}
-      {asking||mobile||designing||firstPhone?<>{welcome?
+      {asking||workPrompt||mobile||designing||firstPhone?<>{welcome?
         <LanguageWelcome language={language} choose={next=>{selectPath(choice.intent,next,false);setLanguageChosen(true)}}/>:
         asking?<FirstQuestion key={language} language={language} onPick={selectPath} mobilePilot={mobilePilot} dualSignup={dualSignup}/>:
-        firstPhone?<><MobileEntry kind="first" language={language} expired={expired} register onBusy={setPhoneBusy}
-          onBack={()=>{resetAccount();setPath('ask')}} onVerified={({proof})=>{setMobileProof(proof);setExpired(false)}}/>
-          <button type="button" className="gb-return" disabled={phoneBusy} onClick={()=>setPath('design')}>{guide.guest}</button></>:
+        workPrompt?<div className="gb-intake fw-guest">
+          <button className="gb-return" type="button" onClick={()=>{setShop(emptyDraft(language));setPath('ask')}}><ArrowLeft size={16}/>{guide.switch}</button>
+          <FirstReply guest language={language} initial={shop.firstWork||''}
+           done={firstWork=>{updateShop({firstWork});setPath('professional')}}/>
+          <button className="gb-later" type="button" onClick={()=>{setShop(emptyDraft(language));setPath('professional')}}>{firstWords(language).skip}</button>
+        </div>:firstPhone?<><MobileEntry kind="first" language={language} expired={expired} register onBusy={setPhoneBusy}
+          alternatives={phoneOptions?.whatsapp&&<>
+            <GoogleAccess register verifyPhoneAfterEmail signup={signup} preview={preview} language={language} busy={phoneBusy} divider={language==='hi'?'या':language==='hinglish'?'ya':'or'}/>
+            <button type="button" className="gb-channel gb-channel-email" disabled={phoneBusy} onClick={()=>{chooseInbox(true);showManual(true)}}>{guide.emailInstead}</button>
+          </>} onBack={()=>{resetAccount();setPath(shop.firstWork?'work':'ask')}} onVerified={({proof})=>{setMobileProof(proof);setExpired(false)}}/>
+          {!firstWebsite&&<button type="button" className="gb-return" disabled={phoneBusy} onClick={()=>setPath('design')}>{guide.guest}</button>}</>:
         designing?<ShopPreview draft={draft} update={updateShop} onBack={()=>{setShop(emptyDraft(language));setPath('ask')}}
           onAccount={()=>setPath('professional')}/>:
         <MobileEntry {...{language}} register={isRegister} onBusy={setPhoneBusy}
@@ -274,20 +290,20 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
       {assisted&&!challenge&&(isRegister?
         <button className="gb-return" type="button" disabled={loading} onClick={()=>{
           resetAccount()
-          setPath(preview?'design':'ask')
+          setPath(shop.firstWork?'work':preview?'design':'ask')
         }}><ArrowLeft size={16}/>{preview?guide.revise:guide.switch}</button>:
         mobilePilot&&<button className="gb-speak" type="button" disabled={loading} onClick={()=>selectPath('local')}>{guide.signIn}</button>)}
       {journey&&(!assisted||signup)&&<Link className="ga-choice" to={withChoice('/')}>{journey[0]}<ArrowRight size={15}/></Link>}
       </div>
       <h2 aria-live="polite">{isRegister?[t.register,guide.askEmail,guide.askPassword][detail]:t.welcome}</h2>
-      <p>{isRegister?(detail===0?t.trial:detail===1?guide.nextCode:form.email):t.login}</p>
+      <p>{isRegister?(detail===0?(trialDays?t.trial.replace('30',String(trialDays)):guide.nextCode):detail===1?guide.nextCode:form.email):t.login}</p>
       {localAccount&&!dualSignup&&!manual&&<div className="gb-sms-state">
         <Smartphone size={19}/><div><strong>{guide.mobileTitle}</strong><small>{guide.smsPending}</small></div>
       </div>}
       {isRegister&&detail===0&&dualSignup&&<p role="status">{mobileProof?guide.finish:guide.both}</p>}
       {challenge?<MfaLogin language={choice?.language} challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       {isRegister&&detail!==1&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
-      {detail===0&&<GoogleAccess mobileProof={mobileProof} onProofExpired={()=>resetAccount(true)} signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>}
+      {detail===0&&<GoogleAccess verifyPhoneAfterEmail={inboxFirst} mobileProof={mobileProof} onProofExpired={()=>resetAccount(true)} signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>}
       {localAccount&&!manual?<button type="button" className="gb-code-option" onClick={()=>showManual(true)}>
         {guide.emailInstead}<ArrowRight size={17}/></button>:
       <form onSubmit={handleSubmit}>

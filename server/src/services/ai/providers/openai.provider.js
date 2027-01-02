@@ -34,6 +34,7 @@ const response = await budgeted({provider:this.providerName,model:this.model,pro
   maxOutput:2000,action:'scan',grounded:groundingEnabled},()=>this.client.responses.create({
 model: this.model,
 input: prompt.trim(),
+store: false,
 max_output_tokens: 2000,
 ...(groundingEnabled
 ? {

@@ -1,0 +1,37 @@
+# Growth for an existing website
+
+This change builds on the website audit and source panels in [Growth evidence](growth-evidence.md). A verified workspace owner with an eligible website can use Growth home without moving the website or opening a store. There is no redesign step.
+
+## Owner walkthrough
+
+1. Check the website address and run the baseline under Website checks. Keep the current audit until the proposed change is ready.
+2. Open **Search & AI visibility → Import**. Check the URL and choose 7 or 28 days. Dates follow Pacific time. Pick one source.
+   - From Search Console, export English Web results. Use Chart.csv or Dates.csv covering the last 14 or 56 days respectively. For optional Queries.csv, export only the latest 7 or 28 days ending on that same date. Keep the site and filters consistent. These files cannot prove ownership, dates of individual query totals or filters. The owner must verify them. The browser reads up to 2 MB per file. Review the filtered terms and remove private details. Only the reviewed rows are submitted on confirmation.
+   - For an enrolled Google connection, check the site, choose whether to include queries, prepare the read-only request and choose the authorized Google account. Daily data alone is the default. Collection ends three days before today. The selected property must match the whole URL prefix, including protocol and trailing slash. Domain properties and scheduled sync are outside this implementation.
+3. Review daily points or the table. Missing days create gaps. Only complete windows have totals. CTR is total clicks divided by impressions. CTR changes are percentage points. Position uses impression weights. Query data may be incomplete. It never supplies site totals. Google reports and owner imports are labelled separately.
+4. Select **Competitors**. The comparison uses the latest 20 completed scans and up to 200 approved names. It uses the selected reporting period, or the last seven complete days if there is no report. For each accepted answer, match full approved names again in both periods. Exclude business aliases, branded questions, unsupported providers, unknown evidence and ambiguous responses. Display up to 20 names and 12 unanswered opportunities. The trend uses unique pairs with identical normalized prompt, provider, model and evidence type. At the scan limit or with no clean pairs, withhold changes. These samples are independent of Google Search and Google AI Overviews.
+5. For an open title, description or H1 issue, choose **Use topic** on a query or missed question. Edit manually or choose a configured model and confirm the topic, field and language. A valid generated suggestion costs one shared credit, including discarded results. The model receives no raw reports or customer records. A selected topic may itself contain sensitive information. Check it before sending. Transfer a suggestion to the proposal, edit, approve tracking, download instructions and update the external site in its own editor. This feature has no write access to the website.
+6. Repeat the check. For an approved text proposal, a passing check also needs a matching extracted value. Whitespace and Unicode composition are normalized. A different value, ambiguous H1, overlapping observation or changed target does not verify the proposed edit. Close the review to retain a dated receipt. **Results** shows the last 12 closed reviews for this target. Growth and above compare seven complete days before approval with seven after verification from the same selected report. Use a 28-day report with sufficient coverage. Site-wide trends cannot prove the effect of one edit.
+7. **Print-ready summary** downloads a self-contained HTML report with business URL, aggregate metrics, eligible competitor names and comparable verified reviews. Check before sharing. Open in a browser to print or save to PDF. **Export history with queries** includes private data. Keep it secure. Delete reports explicitly when changing the website.
+
+## Entitlements and storage
+
+The existing desk gate, verified owner, active plan and website audit permissions apply. Verified Growth trials allow 7 days and one report. Starter allows 7 days and two reports. Growth allows 28 days and six reports. Max and Enterprise allow 28 days and twelve reports. A new report replaces a matching source, end date and period or the oldest visible record at capacity. Higher-tier history remains exportable after a downgrade. An active workspace owner who still has desk access can export via GET /api/tools/search-performance/:businessId/export and erase via POST to the base path with action clear, approved true, current property and revision even after plan expiry. Clearing snapshots leaves the original website checks, review receipts, scan evidence and audit trail intact.
+
+Storage requires the existing MongoDB replica set. All writes check workspace, active business and owner. Report writes check property and revision in a transaction. The original CSV, Google codes and Google tokens are never stored in the database. Reports contain daily aggregates and at most 20 selected terms. Scrubbing is heuristic. The owner is responsible for checking private data. Keep authorization headers, request bodies and downloaded reports out of infrastructure logs.
+
+## Optional services and rollback
+
+Google is off until configured. Use a dedicated Google Cloud web client, enable Search Console API, configure verified consent, approved JavaScript origin and the same HTTPS redirect origin, permit the frontend in API CORS and test the Google popup, CSP and cross-origin opener settings. Configure SEARCH_CONSOLE_ORIGIN without a trailing slash, SEARCH_CONSOLE_CLIENT_ID, SEARCH_CONSOLE_CLIENT_SECRET and the comma-separated SEARCH_CONSOLE_WORKSPACES on the server. Do not use the sign-in client secret in the frontend. Only webmasters.readonly is accepted. The application reads the configured URL-prefix property once. Google scopes can authorize other properties too. The code grant is tied to the owner, site, business, duration, query choice, five-minute challenge and revision. Pilot staging disables external reads. To suspend Google imports, clear the workspace list. Owners can revoke consent in Google.
+
+For optional writing, use the existing [metered routes](v2-models.md) and AI_GROWTH_WORKSPACES. Model availability, permission, rate and cost limits remain server checks. Set provider mode to hold to pause AI. CSV and manual editing remain independent. No provider purchases, background scans, GA4 access, Business Profile grants or real customer changes are included.
+
+## Reproduction
+
+Use Node 24, both dependency lockfiles, a disposable loopback rs0 replica set, Python Playwright and Chromium. Build the client with VITE_API_URL=/api and VITE_QUICK_SIGNUP=true. Set NODE_ENV=test and ENTRY_DIST to the absolute client output for the browser run. Run the first command from the repository root and the last two from server.
+
+    node --test server/tests/searchInsights.test.js client/tests/searchImport.test.mjs
+    node scripts/search-performance-fixture.mjs --browser
+    node scripts/model-routing-fixture.mjs
+
+Fixtures use temporary databases, mock Google and model responses and local synthetic accounts. Verify a consented URL-prefix site, compare with the provider's export and perform one authorized real edit and recheck before release. Pair the same client and server commit in isolation before enabling real providers.

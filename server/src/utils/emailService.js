@@ -202,6 +202,7 @@ const getTransporter = () => {
     host: SMTP_HOST,
     port: Number(SMTP_PORT),
     secure: SMTP_SECURE === 'true',
+    ...(process.env.GROWBHAYA_PILOT_STAGING==='true'?{requireTLS:true}:{}),
 
     connectionTimeout: 10000,
     greetingTimeout: 10000,

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {draftKey} from '../src/simple/draft.mjs'
-import {readPreview,keepPreview,clearPreview} from '../src/simple/shopHandoff.mjs'
+import {resumeRegistration,readPreview,keepPreview,clearPreview} from '../src/simple/shopHandoff.mjs'
 import {codeInput,listenForCode} from '../src/simple/otp.mjs'
 
 const user={id:'a'.repeat(24)}
@@ -62,4 +62,35 @@ test('WebOTP requires a secure top-level tab, supports decline and ignores stale
   assert.equal(await listenForCode(browser).code,'')
   browser.isSecureContext=false
   assert.equal(listenForCode(browser),null)
+})
+
+test('first website resumes only this new owner’s reviewed details and never inherits approval',()=>{
+ const t=tab()
+ const author={...user,workspaceRole:'owner'}
+ const first={...workspace,simpleSetup:{first:true,firstWebsite:true}}
+ const write=()=>assert.ok(keepPreview(t,{user,workspace},preview,100))
+ write()
+ for(const w of [{...first,guidedStart:'web'},{...first,simpleSetup:{first:false}}]){
+  assert.equal(resumeRegistration(t,author,w,110),null)
+ }
+ assert.equal(resumeRegistration(t,{...author,workspaceRole:'admin'},first,110),null)
+ const result=resumeRegistration(t,author,first,110)
+ assert.equal(result.step,'review')
+ assert.equal(result.name,preview.name)
+ assert.equal(result.preferredDesign,'Elegant')
+ assert.deepEqual(result.siteChoices,['gallery','orders'])
+ assert.equal(result.ownerApproved,undefined)
+ assert.equal(resumeRegistration(t,author,{...first,id:'f'.repeat(24)},110),null)
+ write()
+ assert.equal(resumeRegistration(t,author,first,100+30*60*1000),null)
+})
+
+test('A reviewed channel survives signup without carrying an AI authorization',()=>{
+  for(const channel of ['store','website','unknown']){
+    const storage=tab()
+    assert.ok(keepPreview(storage,{user,workspace},{...preview,channel,approval:{consent:true}},100))
+    const result=readPreview(storage,key,110)
+    assert.equal(result.channel,channel==='unknown'?undefined:channel)
+    assert.equal(result.approval,undefined)
+  }
 })

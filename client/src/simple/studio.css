@@ -84,3 +84,26 @@
 .ds-cover .ds-cta :is(a,button):nth-child(2):hover{background:#ffffff20}
 
 .ds-cover .ds-intro .ds-cta button:disabled{opacity:1;cursor:default}
+
+/* A single approved crop stays fully visible in all three classic layouts. */
+.ds-cover[data-frame=photo] .ds-visual img{
+ display:block;width:100%;height:auto;aspect-ratio:1;max-height:none;object-fit:contain;
+ border-radius:6%;background:var(--cream);box-shadow:0 12px 42px #10071c35
+}
+.ds-cover[data-frame=photo] .ds-visual{min-width:0;max-width:460px;justify-self:center;width:100%}
+.ds-cover[data-frame=photo][data-design=Modern]{background:linear-gradient(136deg,var(--lift),var(--deep))}
+.ds-cover[data-frame=photo][data-design=Modern] .ds-visual img{border-radius:3% 20% 3% 3%}
+.ds-cover[data-frame=photo][data-design=Modern] .ds-visual:after{content:"";position:absolute;inset:5% -3% -3% 8%;border-radius:3% 20% 3% 3%;background:var(--sun);z-index:-1}
+.ds-cover[data-frame=photo][data-design=Elegant]{background:radial-gradient(ellipse at 66% 70%,var(--lift),var(--deep) 75%)}
+.ds-cover[data-frame=photo][data-design=Elegant] .ds-visual{padding:3.5%;border:1px solid var(--sun);border-radius:50% 50% 10px 10px}
+.ds-cover[data-frame=photo][data-design=Elegant] .ds-visual img{border-radius:50% 50% 4px 4px}
+.ds-cover[data-frame=photo][data-design=Editorial]{background:var(--deep)}
+.ds-cover[data-frame=photo][data-design=Editorial] .ds-visual{padding:2% 2% 5%;background:var(--cream);transform:rotate(-3deg);box-shadow:0 8px 16px #14091e33}
+.ds-cover[data-frame=photo][data-design=Editorial] .ds-visual img{border-radius:0;box-shadow:none;filter:none}
+.ds-cover[data-frame=photo][data-design=Editorial] .ds-intro{border-top:1px solid #ffffff6b;padding-top:12px}
+.ds-cover[data-frame=photo] .ds-intro h1:lang(hi){letter-spacing:0;line-height:1.31}
+@container (max-width:570px){
+ section.ds-cover[data-frame=photo] .ds-visual{position:relative;inset:auto;max-width:230px;width:68%;order:-1}
+ section.ds-cover[data-frame=photo] .ds-intro h1,section.ds-cover[data-frame=photo] .ds-intro>span{max-width:100%;min-height:0}
+ section.ds-cover[data-frame=photo][data-design=Modern] .ds-visual{width:78%;justify-self:start}
+}

@@ -34,6 +34,7 @@ enum: ['trial', 'starter', 'growth', 'agency', 'enterprise'],
 default: 'trial',
 },
 
+trialVersion:{type:String,enum:['verified-v2'],immutable:true},
 trialStartsAt: {
 type: Date,
 default: Date.now,

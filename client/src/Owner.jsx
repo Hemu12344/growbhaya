@@ -1,3 +1,4 @@
+import PilotReview from './owner/PilotReview'
 import DashboardRequests from './owner/DashboardRequests'
 import { scheduleEffect } from './scheduleEffect.js'
 import {useEffect,useState} from 'react'
@@ -56,9 +57,10 @@ export default function Owner(){
  const [clock] = useState(() => Date.now())
  const points=Array.from({length:31},(_,i)=>{const d=new Date(clock+19800000-(30-i)*86400000).toISOString().slice(0,10);return {date:d.slice(5),users:0,scans:0,failed:0,rupees:0,...data?.receipts?.find(r=>r._id===d),...data?.signups?.find(r=>r._id===d),...data?.activity?.find(r=>r._id===d)}})
  return <main className="ownerV"><header className="spread"><Link to="/dashboard">← Workspace</Link><Theme/></header><div className="spread"><h1>Owner dashboard</h1><button onClick={()=>{T(tick+1);reloadSite()}}>Refresh metrics</button></div>
- <nav>{['Overview','Operations','Access','Customers','Workspaces','Payments','Pages','Activity'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>set({tab:t})}>{t}</button>)}</nav>
+ <nav>{['Overview','Operations',...(data?.pilot?['Pilot']:[]),'Access','Customers','Workspaces','Payments','Pages','Activity'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>set({tab:t})}>{t}</button>)}</nav>
  {error&&<p role="alert">{error}</p>}
- {!error&&!data&&['Operations','Overview','Activity'].includes(tab)&&<p role="status">Loading metrics…</p>}
+ {!error&&!data&&['Operations','Overview','Activity','Pilot'].includes(tab)&&<p role="status">Loading metrics…</p>}
+ {tab==='Pilot'&&data&&(data.pilot?<PilotReview/>:<p role="status">Pilot recording is disabled on this service.</p>)}
  {tab==='Access'&&<DashboardRequests/>}
  {tab==='Operations'&&data&&<Operations data={data} site={site} refresh={reloadSite} refreshSpend={()=>T(n=>n+1)}/>}
  {tab==='Overview'&&data&&<><div className="statsV">{[['Accounts',data.users],['Workspaces',data.spaces],['Live receipts · 30d',rupee(data.paid)],['Failed scans · 30d',points.reduce((n,x)=>n+x.failed,0)]].map(([k,v])=><article key={k} className="surfaceV"><small>{k}</small><h2>{v}</h2></article>)}</div>

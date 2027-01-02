@@ -1,3 +1,9 @@
+import workflows from './workflows.js'
+import {trialSite} from '../services/trialSite.js'
+import {nearby} from '../services/nearby.js'
+import {actionDesign} from '../services/actionDesign.js'
+import {firstDesign} from '../services/firstWebsite.js'
+import {designStudio,studioOffer} from '../services/designStudio.js'
 import {previewHomepage} from '../services/homepageSetup.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
@@ -26,12 +32,18 @@ const router=Router()
 const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
 const publicValues=(p,access)=>p?{businessType:p.businessType,language:p.language,mode:dashboardLocked(access)?'simple':p.mode,goal:p.goal}:null
 router.use(auth)
+router.use('/work',requireWorkspaceRole('owner'),workflows)
+router.post('/nearby',requireWorkspaceRole('owner'),requireActivePlan,nearby)
 router.post('/advanced-request',requireWorkspaceRole('owner'),requestDashboard)
 router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
  if(!simpleSetupEnabled(req.workspaceId))return res.sendStatus(404)
  res.set('Cache-Control','no-store').json(await shopBalance(req.workspace))
 })
-router.post('/simple/styles',requireWorkspaceRole('owner'),requireActivePlan,recommendStyles)
+router.post('/simple/action-design',requireWorkspaceRole('owner'),requireActivePlan,actionDesign)
+router.post('/simple/trial-site',requireWorkspaceRole('owner'),requireActivePlan,trialSite)
+router.post('/simple/first-design',requireWorkspaceRole('owner'),requireActivePlan,firstDesign)
+router.post('/simple/designs',requireWorkspaceRole('owner'),requireActivePlan,designStudio)
+router.post('/simple/styles',requireWorkspaceRole('owner'),requireActivePlan,(req,res)=>studioOffer(req)?res.sendStatus(409):recommendStyles(req,res))
 router.post('/simple/brief',requireWorkspaceRole('owner'),requireActivePlan,shopBrief)
 router.post('/entry/preview',requireWorkspaceRole('owner'),requireActivePlan,previewHomepage)
 router.post('/entry/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference,true))

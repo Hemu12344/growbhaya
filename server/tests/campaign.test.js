@@ -188,7 +188,7 @@ function managedShop(t,shop={_id:otherId}){
  t.mock.method(Business,'findOne',query=>{
   assert.deepEqual(query,{_id:otherId,workspaceId,isActive:true})
   return {select:fields=>{
-   assert.equal(fields,'localOffer')
+   assert.equal(fields,'entryChannel localOffer startWith')
    return {lean:async()=>shop}
   }}
  })

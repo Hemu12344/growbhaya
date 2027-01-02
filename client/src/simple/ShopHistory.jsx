@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,History,LockKeyhole,Undo2} from 'lucide-react'
+import SiteStorage from './SiteStorage'
 import {createPortal} from 'react-dom'
 import api from '../src/services/api'
 import './capture.css'
@@ -61,11 +62,12 @@ function Copies({path,revision,quotePilot,session,language,Site,t,close,onRestor
     {!selected&&<p>{t.historyPolicy}</p>}
     {!result&&!error&&<p role="status">{t.loading}</p>}
     {error&&<p role="alert">{error}</p>}
+    {result?.storage&&<SiteStorage storage={result.storage} {...{path,t,revision,session,saving}} onBusy={save}/>}
     {result?.versions?.length===0&&<p>{t.historyEmpty}</p>}
-    {result?.versions?.map(row=><button type="button" className="gc-photo" key={row._id} onClick={()=>open(row)}>
+    {result?.versions?.map(row=><button type="button" className="gc-photo" key={row._id} disabled={saving} data-kind={row.kind} onClick={()=>open(row)}>
       {row.kind==='undo'?<Undo2 size={19}/>:<History size={19}/>}
       <span>{row.kind==='undo'?t.undoDraft:row.name}
-        <small>{date(row.savedAt)} · v{row.revision}</small>
+        <small>{row.kind==='draft'?t.privateSite+' · ':row.kind==='public'?t.publishedSite+' · ':''}{date(row.savedAt)} · v{row.revision}</small>
       </span><ChevronRight size={18}/>
     </button>)}
     {profile&&<>

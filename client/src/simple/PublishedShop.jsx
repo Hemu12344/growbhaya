@@ -2,10 +2,16 @@ import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,CheckCircle2,Copy,ChartNoAxesCombined,MessagesSquare,Pencil} from 'lucide-react'
 import {businessLink} from '../experienceTools.mjs'
+import {visualWords} from './businessStudio.mjs'
 import {labels} from './copy.mjs'
 import './shop.css'
 
-export default function PublishedShop({history,reviewDraft,business,language,Code,url,local,page,edit,hide,busy,note}){
+export function PageEditLink({language,business}){
+ return <Link className="gs-edit-site" to={businessLink('presence',business,'visual')}>
+  <Pencil size={17}/>{visualWords(language).visuals}</Link>
+}
+
+export default function PublishedShop({visual,history,reviewDraft,business,language,Code,url,local,page,edit,hide,busy,note}){
   const t=labels(language)
   const [message,setMessage]=useState('')
   const changed=JSON.stringify(page.draft)!==JSON.stringify(page.live)
@@ -31,6 +37,7 @@ export default function PublishedShop({history,reviewDraft,business,language,Cod
       <Link to={businessLink('leads',business)}><MessagesSquare size={22}/><strong>{t.customers}</strong><ArrowUpRight size={16}/></Link>
       <Link to={businessLink('reach',business)}><ChartNoAxesCombined size={22}/><strong>{t.reach}</strong><ArrowUpRight size={16}/></Link>
     </nav>
+    {visual}
     <button type="button" disabled={busy} className="gs-edit-site" onClick={edit}><Pencil size={17}/>{t.editSite}</button>
     <button type="button" disabled={busy} onClick={hide}>{t.hideSite}</button>
     {history}

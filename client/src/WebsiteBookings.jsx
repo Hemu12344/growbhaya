@@ -6,7 +6,7 @@ import './websiteBooking.css'
 const slotTimes=Array.from({length:48},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'))
 function stored(key){try{const s=sessionStorage.getItem(key);return /^[a-f0-9]{32}$/.test(s||'')?s:''}catch{return ''}}
 function remember(key,value){try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{/* optional storage */}}
-export function BookingRequest({p,slug,visit}){
+export function BookingRequest({p,slug,visit,service=''}){
  const path='/presence/public/'+encodeURIComponent(slug)+'/bookings',key='growbhaya-booking:'+slug
  const [reference,setReference]=useState(()=>stored(key)),[order,setOrder]=useState(null),[payload,setPayload]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const lock=useRef(false)
@@ -30,7 +30,7 @@ export function BookingRequest({p,slug,visit}){
  return <section className="wb-booking"><h2>Request an appointment</h2><p>Choose a service and preferred time. The business must confirm your appointment. Timezone: {p.bookingTimezone}.</p>
  {error&&<p role="alert">{error}</p>}
  {reference?<div className="wb-booking-result" role="status"><h3>{order?order.status==='requested'?'Request received':order.status:'Check request'}</h3><p>Reference: {reference}</p>{order&&<p>{order.service} · {order.date} at {order.time} ({order.timezone})</p>}<button disabled={busy} onClick={status}>Check status</button>{payload&&<button disabled={busy} onClick={()=>send(payload)}>Retry same request</button>}{order&&<button disabled={busy} onClick={reset}>New request</button>}</div>:<form onSubmit={submit}><fieldset disabled={busy}>
-  <label>Service<select name="service" required><option value="">Choose a service</option>{p.catalogue.map((s,i)=><option key={i}>{s}</option>)}</select></label>
+  <label>Service<select name="service" required defaultValue={p.catalogue.includes(service)?service:''}><option value="">Choose a service</option>{p.catalogue.map((s,i)=><option key={i}>{s}</option>)}</select></label>
   <div className="wb-booking-two"><label>Preferred date<input type="date" required name="date"/></label><label>Preferred time<select required name="time"><option value="">Choose a time</option>{slotTimes.map(t=><option key={t}>{t}</option>)}</select></label></div>
   <label>Name<input name="name" required maxLength={100} autoComplete="name"/></label><PhoneField name="phone" label="Mobile number" required/>
   <label>Additional details (optional)<textarea name="notes" rows={3} maxLength={300}/></label>

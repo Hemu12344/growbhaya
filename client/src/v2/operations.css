@@ -1,0 +1,19 @@
+.ops{max-width:880px;margin:0 auto;padding:clamp(12px,3vw,40px);font:15px/1.55 system-ui;color:#1b342f;overflow-wrap:anywhere}
+.ops header,.ops nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ops h1,.ops h2,.ops h3{letter-spacing:-.035em;line-height:1.15}
+.ops h1{font-size:clamp(1.35rem,3vw,2rem);font-weight:650;margin:16px 0}.ops h2{font-size:1.2rem;font-weight:600;margin:12px 0}.ops h3{font-size:1rem;font-weight:600;margin:10px 0}.ops article header span{font-weight:550;color:#237356}.ops article a{color:#176853;text-decoration:underline}
+.ops nav{justify-content:start;border-bottom:1px solid #ccd9cf;padding-bottom:16px}
+.ops article,.ops fieldset>form{background:white;color:#18372b;border:1px solid #dbe4df;border-radius:18px;padding:clamp(14px,3vw,28px);margin:12px 0;box-shadow:0 5px 15px #1a3b3205}
+.ops fieldset{min-width:0;border:0;padding:0;margin:0}
+.ops p{margin:10px 0}
+.ops label{display:grid;gap:6px;font-size:14px;font-weight:600;margin-bottom:14px}
+.ops button,.ops select,.ops input{box-sizing:border-box;min-height:44px;font:inherit;padding:9px 15px;border:1px solid #cedbd3;background:white;color:#18372b;border-radius:12px;max-width:100%;min-width:0}
+.ops button{font-weight:600;cursor:pointer;background:#163f32;color:white}
+.ops button+button{margin:4px}
+.ops button[aria-pressed=false]{background:#fff;color:#163f32}
+.ops button:disabled{opacity:.5}
+.ops code{display:block;padding:10px;background:#f2f5ef;margin:10px 0}
+@media print{
+ body:has(.gb-invoice) *:not(:has(.gb-invoice),.gb-invoice,.gb-invoice *){display:none!important}
+ body:has(.gb-invoice) *{overflow:visible!important;max-height:none!important;height:auto!important;box-shadow:none!important}
+}

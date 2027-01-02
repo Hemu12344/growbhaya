@@ -46,5 +46,6 @@ export function trafficSource(referrer,hostname){
  }catch{return 'Other'}
 }
 export function trackedSection(section){
+ if(/^page-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(section))return 'custom'
  return ['home','services','about','gallery','faq','contact','shop','book','cart','track'].includes(section)?section:'home'
 }

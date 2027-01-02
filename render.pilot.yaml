@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Dedicated PR 47 staging only. Sync this exact file manually after CI succeeds.
+services:
+  - type: web
+    name: growbhaya-pilot-pr47
+    runtime: node
+    plan: free
+    region: singapore
+    branch: feature/agency-review
+    autoDeployTrigger: "off"
+    rootDir: server
+    buildCommand: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+    startCommand: node scripts/pilot-start.mjs
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: staging
+      - key: GROWBHAYA_PILOT_STAGING
+        value: "true"
+      - key: PILOT_APPROVED_REVISION
+        sync: false
+      - key: MONGO_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PILOT_MFA_SEED
+        generateValue: true
+      - key: RANKAI_BILLING_MODE
+        value: test
+      - key: STORE_LIVE_CHECKOUT
+        value: "false"
+      - key: SMS_LIVE_APPROVED
+        value: "false"
+      - key: WHATSAPP_OTP_ENABLED
+        value: "false"
+      - key: WHATSAPP_SEND_ENABLED
+        value: "false"
+      - key: GUIDED_REGISTRATION
+        value: "true"
+      - key: LOCAL_FIRST_WEBSITE
+        value: "true"
+      - key: LOCAL_QUICK_ENQUIRY
+        value: "true"
+      - key: LOCAL_COVER_PREVIEW
+        value: "true"
+      - key: LOCAL_STUDIO_ENABLED
+        value: "true"
+      - key: PILOT_OBSERVATIONS_MODE
+        value: rehearsal

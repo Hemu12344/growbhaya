@@ -6,14 +6,16 @@ const sections={about:'About',contact:'Contact',shop:'Shop',services:'Products &
 export function publicationInfo(page,section,origin){
   const root=publicOrigin(origin)+'/p/'+encodeURIComponent(page.canonicalShop)
   const home=!section||section==='home'
-  const label=Object.hasOwn(sections,section)?sections[section]:''
+  const custom=page.website?.enabled&&page.website.pages?.find(item=>item.slug===section)
+  const label=custom?.title||(Object.hasOwn(sections,section)?sections[section]:'')
   const url=label?root+'/'+section:root
   const title=[label,page.name,page.location].filter(Boolean).join(' · ')
-  const description=(page.about||page.catalogue.join(', ')).replace(/\s+/g,' ').trim().slice(0,160)
+  const description=(custom?.description||custom?.intro||page.about||page.catalogue.join(', ')).replace(/\s+/g,' ').trim().slice(0,160)
   const schema=home?{
     '@context':'https://schema.org','@type':page.storeEnabled?'Store':'LocalBusiness',
     name:page.name,url:root,description,...(page.location?{address:page.location}:{})
-  }:null
+  }:custom?{'@context':'https://schema.org','@type':'WebPage',name:custom.title,url,description,
+    isPartOf:{'@type':'WebSite',url:root,name:page.name}}:null
   return {url,title,description,schema,noindex:!home&&!label||publicOrigin(origin)!=='https://www.growbhaya.com'}
 }
 

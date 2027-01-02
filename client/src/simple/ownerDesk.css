@@ -1,0 +1,21 @@
+.mc-home .od-desk{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin:12px 0 20px}
+.mc-home .od-sample{min-width:0;display:flex;align-items:center;gap:10px;min-height:260px;padding:clamp(20px,3.6cqw,42px);background:linear-gradient(115deg,var(--vs-paper) 30%,var(--vs-wash));color:var(--vs-ink);border-radius:22px;--sun:#ffbd66;--cream:var(--vs-ink);overflow:hidden}
+.mc-home .od-sample div{min-width:0;flex:1;position:relative}
+.mc-home .od-sample strong{display:block;font:650 clamp(24px,3.5cqw,40px)/1.15 system-ui;letter-spacing:-.04em;margin:12px 0}
+.mc-home .od-sample:not([data-style=Modern]) strong{font:500 clamp(26px,3.8cqw,42px)/1.12 Georgia,serif}
+.mc-home .od-sample[data-style=Editorial] .ds-art{order:-1}
+.mc-home .od-sample small,.mc-home .od-sample p{display:block;color:inherit;margin:0;font:500 14px/1.45 system-ui}
+.mc-home .od-sample span{display:inline-block;border-top:1px solid currentColor;color:var(--vs-accent);padding:12px 0 0;margin-top:16px;font-weight:650;font-size:15px}
+.mc-home .od-sample .ds-art{width:38%;max-width:200px;height:auto;color:var(--vs-accent)}
+.mc-home .od-desk nav{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0}
+.mc-home .od-desk nav a{display:grid;align-items:center;grid-template-columns:28px minmax(0,1fr) 18px;gap:12px;text-decoration:none;padding:16px 18px;flex:1;line-height:1.4;border:1px solid var(--gs-border);border-radius:18px;background:var(--gs-card);color:inherit}
+.mc-home .od-desk nav a:hover,.mc-home .od-desk nav a:focus-visible{border-color:var(--gs-purple)}
+.mc-home .od-desk nav a svg{margin:0;color:var(--gs-purple)}
+.mc-home .od-desk nav a small{display:block;font:400 14px/1.45 system-ui;color:var(--gs-muted);margin-top:4px}
+.mc-home .od-desk nav a:first-child{background:#09483f;color:#fff}
+.mc-home .od-desk nav a:first-child :is(small,svg){color:#cdf3df}
+@container(max-width:705px){
+ .mc-home .od-desk{grid-template-columns:minmax(0,1fr);gap:12px}
+ .mc-home .od-sample{min-height:180px}
+ .mc-home .od-desk nav a{padding:14px}
+}

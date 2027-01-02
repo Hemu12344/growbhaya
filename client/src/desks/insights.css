@@ -1,0 +1,33 @@
+.gi-panel{border:1px solid var(--edgeH);border-radius:16px;margin:16px 0;min-width:0;padding:0 16px;overflow-wrap:anywhere}
+.gi-panel summary,.gi-panel summary span,.gi-chips,.gi-status,.gi-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.gi-panel summary{cursor:pointer;justify-content:space-between;min-height:56px;font-size:16px;font-weight:700;padding:12px 0;list-style:none}
+.gi-panel summary::-webkit-details-marker{display:none}
+.gi-panel summary span:last-child{font-size:14px;color:var(--linkH)}
+.gi-panel[open] summary{border-bottom:1px solid var(--edgeH);margin-bottom:12px}
+.gi-panel[open] summary svg{transform:rotate(180deg)}
+.gi-panel[open]{padding-bottom:12px}
+.gi-panel p{line-height:1.55}
+.gi-chips{margin:14px 0 8px}
+.gi-panel button{padding:7px 11px;font-size:13px;white-space:normal;text-align:left}
+.gi-panel button[aria-pressed=true]{border-color:#5138ae;background:#5138ae;color:#fff}
+.gi-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px}
+.gi-panel article{background:color-mix(in srgb,var(--linkH) 4%,var(--paperH));border-radius:12px;padding:16px;min-width:0;line-height:1.4}
+.gi-status{margin:5px 0;font-weight:600;font-size:13px;color:var(--linkH)}
+.gi-status[data-issue=true]{color:inherit}
+.gi-panel article button{margin-top:10px}
+.gi-panel select{max-width:100%;font-size:14px}
+@container(max-width:420px){.gi-panel{padding-inline:10px}.gi-panel article{padding:12px}}
+.gd-growth .gi-panel>summary>span:first-child{display:inline-flex;align-items:center;gap:7px;color:inherit;font:inherit;margin:0}
+.gd-growth .gi-panel article p{margin:6px 0}
+.gi-sources article strong{display:block;margin-top:7px}
+.gi-sources .gi-row{margin-block:14px}
+.gi-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:6px}
+.gi-panel .gi-bars button{display:grid;grid-template-columns:minmax(0,1fr) 25% 3ch;gap:6px;width:100%;align-items:center;overflow-wrap:anywhere}
+.gi-bars progress{width:100%;height:9px;accent-color:#6447cb}
+.gi-bars button[aria-pressed=true] progress{accent-color:white}
+.gi-bars progress{appearance:none;border:0;border-radius:20px;overflow:hidden;background:#9186c03d}
+.gi-bars progress::-webkit-progress-bar{background:transparent}
+.gi-bars progress::-webkit-progress-value{background:currentColor;border-radius:20px}
+.gi-bars progress::-moz-progress-bar{background:currentColor;border-radius:20px}
+.gi-bars button progress{color:#6c50ce}
+.gi-bars button[aria-pressed=true] progress{color:white;background:#ffffff38}

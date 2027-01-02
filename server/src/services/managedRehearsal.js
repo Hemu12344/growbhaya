@@ -24,6 +24,7 @@ export function testPaymentMatches(event,signature,expected){
 }
 // These in-process adapters are deliberately incapable of purchasing names,
 // collecting documents, issuing certificates or taking a real payment.
+const dueNow=terms=>terms.billing==='monthly'?terms.first.totalMinor:terms.year.totalMinor
 export const testAdapters=Object.freeze({
   authority(req,q){
     return String(q.decidedBy)===String(req.user._id)&&String(req.workspaceId)===String(req.pageScope.workspaceId)
@@ -36,7 +37,7 @@ export const testAdapters=Object.freeze({
     return lease?._id===quote.terms.customer.address&&lease.quoteId===quote.id&&+lease.expiresAt>Date.now()
   },
   hosting(receipt,quote){
-    return receipt.amountMinor===quote.terms.customer.year.totalMinor&&receipt.revision===quote.revision&&
+    return receipt.amountMinor===dueNow(quote.terms.customer)&&receipt.revision===quote.revision&&
       receipt.address===quote.terms.customer.address&&receipt._id===quote.id
   }
 })
@@ -60,10 +61,10 @@ export async function rehearse(req,session,q,adapters=testAdapters){
   if(!rehearsalEnabled(req.workspaceId)||q.state!=='approved'||String(q.decidedBy)!==String(req.user._id))return null
   if(!adapters.authority(req,q))return null
   if(q.rehearsal)return q
-  const {address,year,currency,custom}=q.terms.customer
+  const {address,currency,custom}=q.terms.customer
   if(custom?!/^[a-z0-9-]+\.test$/.test(address):!address.startsWith('/p/'))return null
   const event={sandbox:true,quote:q.id,revision:q.revision,workspace:String(req.workspaceId),
-    business:String(req.pageScope.businessId),currency,amountMinor:year.totalMinor}
+    business:String(req.pageScope.businessId),currency,amountMinor:dueNow(q.terms.customer)}
   const payment=adapters.checkout({...event})
   if(!testPaymentMatches(payment.event,payment.signature,{...event,status:'captured'}))return null
   // Primary key enforces a single holder even on first use. A failed reservation
@@ -73,7 +74,7 @@ export async function rehearse(req,session,q,adapters=testAdapters){
   await Lease.updateOne({_id:address},{$set:{quoteId:q.id,expiresAt:q.expiresAt}},{session,upsert:true})
   const lease=await Lease.findById(address).session(session).lean()
   if(!adapters.dns(lease,q))throw Object.assign(Error('Test name unavailable'),{status:409})
-  const [receipt]=await Receipt.create([{_id:q.id,...req.pageScope,address,amountMinor:year.totalMinor,
+  const [receipt]=await Receipt.create([{_id:q.id,...req.pageScope,address,amountMinor:event.amountMinor,
     revision:q.revision,actor:req.user._id,expiresAt:q.expiresAt,state:'reserved',
     steps:['owner','payment',...(custom?['address','dns']:[]),'https','hosting']}],{session})
   if(!adapters.hosting(receipt,q))throw Object.assign(Error('Test hosting unavailable'),{status:409})

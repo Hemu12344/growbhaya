@@ -20,6 +20,9 @@ const schema=new mongoose.Schema({
  discountMinor:{type:Number,default:0},
  shippingMinor:{type:Number,default:0},
  couponCode:{type:String,default:'',maxlength:24},
+ alertBinding:{type:String,select:false},alertAt:{type:Date,select:false},alertCode:{type:String,select:false},
+ handoffReportedAt:{type:Date,select:false},
+ deliveryAgent:{type:mongoose.Schema.Types.ObjectId,select:false},grantVersion:{type:Number,select:false},
  deliveryVersion:Number,deliverySharedUntil:Date,
  deliveryEstimate:{type:String,immutable:true},
  deliveryPin:{type:String,default:'',maxlength:6},
@@ -57,6 +60,7 @@ const schema=new mongoose.Schema({
  paymentAttempt:{type:String,enum:['creating','ready','review']},
  paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}
 },{timestamps:true})
+schema.index({workspaceId:1,businessId:1,alertBinding:1,createdAt:1},{partialFilterExpression:{alertBinding:{$type:'string'}}})
 schema.index({workspaceId:1,businessId:1,reference:1},{unique:true})
 schema.index({workspaceId:1,businessId:1,createdAt:-1})
 schema.index({gatewayOrderId:1},{unique:true,sparse:true})

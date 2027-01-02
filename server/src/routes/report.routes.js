@@ -1,3 +1,4 @@
+import {openClientReport,receiptLimit} from '../services/clientReports.js'
 import { requireActivePlan } from '../middleware/requireEntitlement.js'
 import { Router } from 'express'
 
@@ -13,6 +14,7 @@ downloadReport,
 const router = Router()
 
 router.use(requireAuth)
+router.post('/shared', receiptLimit, openClientReport)
 
 // router.post('/business/:businessId', createReport)
 // router.get('/business/:businessId', getReports)

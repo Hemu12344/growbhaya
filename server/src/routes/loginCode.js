@@ -6,7 +6,7 @@ import {createToken} from '../controllers/auth.controller.js'
 import Audit from '../models/PlatformAudit.js'
 import User from '../models/user.js'
 import {reserve} from '../services/deliveryBudget.js'
-import {deliverSMS} from '../services/indiaSMS.js'
+import {deliverPhone,phoneChannel} from '../services/phoneDelivery.js'
 import {activeWorkspace,LoginMobile,loginMethods,mobileAccount,mobileKey} from '../services/loginIdentity.js'
 import {issueMfaChallenge,versionFilter} from '../services/mfaSession.js'
 import {verificationStep} from '../services/registrationChecks.js'
@@ -16,7 +16,7 @@ import {getTransporter} from '../utils/emailService.js'
 // Nothing in a public request supplies the account, workspace or delivery result.
 export const LoginCode=mongoose.model('LoginCode',new mongoose.Schema({
   _id:String,challenge:{type:String,index:true},user:mongoose.Schema.Types.ObjectId,
-  version:Number,digest:String,channel:String,origin:String,sent:Date,expires:{type:Date,expires:0},
+  version:Number,digest:String,channel:String,delivery:String,origin:String,sent:Date,expires:{type:Date,expires:0},
   tries:Number,delivered:Boolean,
 }))
 const mac=(...parts)=>createHmac('sha256',process.env.JWT_SECRET)
@@ -24,7 +24,7 @@ const mac=(...parts)=>createHmac('sha256',process.env.JWT_SECRET)
 const phone=/^[6-9][0-9]{9}$/
 const sendSchema=z.object({identifier:z.string().trim().max(254).toLowerCase().refine(
   id=>phone.test(id)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)),
-  language:z.enum(['hi','hinglish','en']),consent:z.literal(true)}).strict()
+  delivery:z.enum(['sms','whatsapp']).optional(),language:z.enum(['hi','hinglish','en']),consent:z.literal(true)}).strict()
 const verifySchema=z.object({challenge:z.uuid(),code:z.string().regex(/^\d{6}$/)}).strict()
 const invalid=res=>res.status(400).json({code:'INVALID_LOGIN_CODE'})
 const unavailable=res=>res.status(503).json({code:'LOGIN_UNAVAILABLE'})
@@ -46,7 +46,9 @@ loginCode.post('/send',async(req,res)=>{
   if(!input.success)return invalid(res)
   const {identifier,language}=input.data
   const mobile=phone.test(identifier),channel=mobile?'mobile':'emailCode'
-  if(!loginMethods(req)[channel])return unavailable(res)
+  if(!mobile&&input.data.delivery)return invalid(res)
+  const transport=mobile?phoneChannel(req,input.data.delivery):null
+  if(!loginMethods(req)[channel]||(mobile&&!transport))return unavailable(res)
   const challenge=randomUUID()
   // Missing, ineligible and cooling-down accounts all receive the same response.
   const accepted=()=>res.json({challenge,wait:60})
@@ -59,12 +61,12 @@ loginCode.post('/send',async(req,res)=>{
   try{
     await mongoose.connection.transaction(async session=>{
       await LoginCode.updateOne({_id:ref,sent:{$lte:new Date(now-60000)}},{$set:{
-        challenge,channel,origin:origin(req),user:user._id,version:user.tokenVersion||0,
+        challenge,channel,delivery:transport?.channel,origin:origin(req),user:user._id,version:user.tokenVersion||0,
         sent:new Date(now),expires:new Date(now+300000),tries:0,delivered:false,
         digest:mac(challenge,channel,ref,code),
       }},{upsert:true,session})
       await reserve(ref,5,day,session)
-      await reserve(mobile?'total':'login-email',mobile?Number(process.env.SMS_DAILY_LIMIT||50):500,day,session)
+      await reserve(mobile?(transport.channel==='whatsapp'?'otp-whatsapp':'total'):'login-email',transport?.limit||500,day,session)
     })
   }catch(error){
     if(error.code===11000||error.message==='MOBILE_LIMIT')return accepted()
@@ -72,7 +74,7 @@ loginCode.post('/send',async(req,res)=>{
   }
   accepted()
   try{
-    if(mobile)await deliverSMS(req,{destination:'+91'+identifier,language,code})
+    if(mobile)await deliverPhone(req,{destination:'+91'+identifier,language,code},transport.channel)
     else await sendMail(user.email,code,language)
     await LoginCode.updateOne({_id:ref,challenge},{$set:{delivered:true}})
   }catch{
@@ -90,7 +92,7 @@ loginCode.post('/verify',async(req,res)=>{
     const valid={challenge,origin:origin(req),delivered:true,expires:{$gt:new Date()}}
     const slot=await LoginCode.findOneAndUpdate({...valid,tries:{$lt:5}},{$inc:{tries:1}},
       {session,returnDocument:'after'})
-    if(!slot||!methods[slot.channel])return null
+    if(!slot||!methods[slot.channel]||slot.channel==='mobile'&&!phoneChannel(req,slot.delivery))return null
     const used=await LoginCode.updateOne({...valid,_id:slot._id,digest:mac(challenge,slot.channel,slot._id,code)},
       {$set:{delivered:false},$unset:{digest:1}},{session})
     if(!used.modifiedCount)return null
@@ -104,7 +106,7 @@ loginCode.post('/verify',async(req,res)=>{
     if(!membership)return null
     const workspace=membership.workspace
     await Audit.create([{actor:user._id,workspace,action:'login_code_verified',
-      reason:slot.channel==='mobile'?'Verified mobile sign-in code':'Verified inbox sign-in code'}],{session})
+      reason:slot.channel==='mobile'?(slot.delivery==='whatsapp'?'Verified WhatsApp sign-in code':'Verified mobile sign-in code'):'Verified inbox sign-in code'}],{session})
     if(user.mfaEnabled)return issueMfaChallenge(user,workspace,{session})
     await User.updateOne({_id:user._id},{$set:{lastLoginAt:new Date()}},{session})
     return {token:createToken(user,workspace)}

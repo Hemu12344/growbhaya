@@ -1,7 +1,8 @@
+import {newTerms} from '../services/verifiedTrial.js'
 import {reserve} from '../services/deliveryBudget.js'
 import auth from '../middleware/requireAuth.js'
 import {enrollment,issueProof,linkPhone,SignupCheckError,transport,verificationStep} from '../services/registrationChecks.js'
-import {deliverSMS} from '../services/indiaSMS.js'
+import {phoneChannel,deliverPhone} from '../services/phoneDelivery.js'
 import {Router} from 'express'
 import {createHmac,randomInt,randomUUID} from 'node:crypto'
 import mongoose from 'mongoose'
@@ -16,7 +17,7 @@ import {issueMfaChallenge} from '../services/mfaSession.js'
 // One challenge slot per mobile across sign-in and sign-up. TTL is housekeeping,
 // never the expiry check. No plaintext OTP, mobile or provider payload in Mongo.
 const slotSchema=new mongoose.Schema({
-  _id:String, challenge:{type:String,index:true}, digest:String, purpose:String, tries:Number,
+  _id:String, challenge:{type:String,index:true}, digest:String, purpose:String, delivery:String, tries:Number,
   sent:Date, expires:Date, discardAt:{type:Date,expires:0}, delivered:Boolean,
 })
 export const MobileChallenge=mongoose.model('MobileChallenge',slotSchema)
@@ -25,7 +26,7 @@ const Owner=mongoose.model('MobileOwner',new mongoose.Schema({
   workspace:{type:mongoose.Schema.Types.ObjectId,required:true},
 }))
 const locale=z.enum(['hi','en','hinglish'])
-const request=z.object({phone:z.string().regex(/^[6-9][0-9]{9}$/),language:locale,consent:z.literal(true)}).strict()
+const request=z.object({phone:z.string().regex(/^[6-9][0-9]{9}$/),language:locale,delivery:z.enum(['sms','whatsapp']).optional(),consent:z.literal(true)}).strict()
 const answer=z.object({challenge:z.uuid(),code:z.string().regex(/^[0-9]{6}$/)}).strict()
 
 // A public request cannot select a
@@ -39,6 +40,11 @@ const invalid=res=>failure(res,400,'MOBILE_INVALID')
 async function start(req,res,purpose,scope) {
   const parsed=request.safeParse(req.body)
   if(!parsed.success)return invalid(res)
+  if(!scope&&parsed.data.delivery)return invalid(res)
+  if(scope){
+    scope=phoneChannel(req,parsed.data.delivery)
+    if(!scope)return unavailable(res)
+  }
   const {phone,language}=parsed.data
   const destination='+91'+phone
   const ref=tag('mobile',destination)
@@ -47,11 +53,11 @@ async function start(req,res,purpose,scope) {
   try {
     await mongoose.connection.transaction(async session=>{
       await MobileChallenge.updateOne({_id:ref,sent:{$lte:new Date(now-60000)}},{$set:{
-        challenge,purpose,digest:tag('otp',challenge,purpose,code),tries:0,delivered:false,
+        challenge,purpose,delivery:scope?.channel,digest:tag('otp',challenge,purpose,code),tries:0,delivered:false,
         sent:new Date(now),expires:new Date(now+300000),discardAt:new Date(now+600000),
       }},{upsert:true,session})
       await reserve(ref,5,day,session)
-      await reserve('total',scope?.limit||50,day,session)
+      await reserve(scope?.channel==='whatsapp'?'otp-whatsapp':'total',scope?.limit||50,day,session)
     })
   } catch(e) {
     if(e.code!==11000&&e.message!=='MOBILE_LIMIT')throw e
@@ -60,7 +66,7 @@ async function start(req,res,purpose,scope) {
     return failure(res,429,'MOBILE_LIMIT')
   }
   try {
-    if(scope)await deliverSMS(req,{destination,language,code})
+    if(scope)await deliverPhone(req,{destination,language,code},scope.channel)
     else await req.app.locals.sendPilotCode({destination,language,code})
   } catch { return unavailable(res) }
   const sent=await MobileChallenge.updateOne({_id:ref,challenge},{$set:{delivered:true}})
@@ -76,7 +82,7 @@ async function finish(req,res,purpose,complete) {
   const result=await mongoose.connection.transaction(async session=>{
     const slot=await MobileChallenge.findOneAndUpdate({...identity,tries:{$lt:5}},
       {$inc:{tries:1}},{returnDocument:'after',session})
-    if(!slot)return null
+    if(!slot||complete&&!phoneChannel(req,slot.delivery))return null
     const consumed=await MobileChallenge.updateOne({...identity,_id:slot._id,digest:tag('otp',challenge,purpose,code)},
       {$set:{delivered:false},$unset:{digest:1}},{session})
     if(!consumed.modifiedCount)return null
@@ -92,7 +98,7 @@ async function finish(req,res,purpose,complete) {
       if(user.mfaEnabled)return issueMfaChallenge(user,workspace._id,{session})
     } else {
       if(purpose!=='register')return {missing:true}
-      workspace=new Workspace({name:'Growbhaya',mobileLocal:true})
+      workspace=new Workspace({...newTerms(),name:'Growbhaya',mobileLocal:true})
       // Existing e-mail addresses and their unique index remain untouched.
       // A non-address identifier cannot be registered or recovered via e-mail.
       const id=new mongoose.Types.ObjectId()

@@ -1,4 +1,8 @@
+import {modelApproval,decideModel,choiceDetails} from '../services/modelRouting.js'
+import {trialWriter} from '../services/trialWriter.js'
 import {writerStatus} from '../services/studioStatus.js'
+import {checkReviewedText,copyRequest,reviewPilot,reviewedSource} from '../services/copyReview.js'
+import {studioOffer} from '../services/designStudio.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {agentRequest,agentTasks,propose,extraWriters} from '../services/studioAgent.js'
 import {shopBalance,meteredDraft} from '../services/shopCredits.js'
@@ -93,7 +97,7 @@ router.get('/:businessId/brief', async (req, res) => {
   const priorities = last?.priorities?.filter(p => keys.has(p.key)) || []
   res.json({ success: true, data: {
     ...brief, active: getPlanStatus(req.workspace).allowed,
-    advisor: { configured: Boolean(advisorProvider()), usage: usage ?? null, latest: priorities.length ? { ...last, priorities } : null },
+    advisor: { ...choiceDetails(req,advisorProvider), usage: usage ?? null, latest: priorities.length ? { ...last, priorities } : null },
   } })
 })
 router.get('/:businessId/pulse',async(req,res)=>{
@@ -152,7 +156,7 @@ async function reserveAI(req, goal, config) {
   await GrowthAdvice.init()
   for (let slot = 1; slot <= limit; slot++) {
     try {
-      return await GrowthAdvice.create({ ...scope(req), day, slot, goal, status: 'pending', ...config })
+      return await GrowthAdvice.create({ ...scope(req), day, slot, goal, status: 'pending', provider:config.provider,model:config.model })
     } catch (error) {
       if (error.code !== 11000) throw error
     }
@@ -160,9 +164,9 @@ async function reserveAI(req, goal, config) {
   return null
 }
 router.post('/:businessId/advisor', requireActivePlan, async (req, res) => {
-  const parsed = z.object({ goal: z.enum(advisorGoals) }).strict().safeParse(req.body)
+  const parsed = z.object({ goal: z.enum(advisorGoals), approval:modelApproval.optional() }).strict().safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ message: 'Choose a supported growth goal.' })
-  const config = advisorProvider()
+  const config = decideModel(req,parsed.data.approval,advisorProvider)
   if (!config) return res.status(503).json({ message: 'No advisor model is configured. Your evidence-based brief is still available.' })
   const brief = await getBrief(req)
   if (!brief.actions.length) return res.status(422).json({ message: 'No open evidence-based tasks. Collect more observations or reopen an action.' })
@@ -287,18 +291,19 @@ router.post('/:businessId/impact', requireActivePlan, async (req, res) => {
 const contentTopics = ['Introduction','First enquiry','Pricing','Timing','Comparison','Preparation','Local availability','Questions','Priorities','Next step']
 router.get('/:businessId/content-draft', async (req, res) => {
   const brief = await getBrief(req)
-  res.json({ data: { configured: Boolean(advisorProvider()), active: getPlanStatus(req.workspace).allowed, usage: await quota(req),
+  res.json({ data: { ...choiceDetails(req,advisorProvider,'content'), active: getPlanStatus(req.workspace).allowed, usage: await quota(req),
     opportunities: brief.opportunities.map(({ key, prompt, provider }) => ({ key, prompt, provider })) } })
 })
 router.post('/:businessId/content-draft', requireActivePlan, async (req, res) => {
   const parsed = z.object({
     source: z.enum(['Google Business Profile','Instagram','WhatsApp']), language: z.enum(['English','Hindi','Hinglish']),
-    topic: z.number().int().min(0).max(contentTopics.length - 1), subject: z.string().trim().min(1).max(120), opportunityKey: z.string().max(300).optional(),
+    approval:modelApproval.optional(),topic: z.number().int().min(0).max(contentTopics.length - 1), subject: z.string().trim().min(1).max(120), opportunityKey: z.string().max(300).optional(),
   }).strict().safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ message: 'Choose a valid content topic.' })
-  const config = advisorProvider()
+  const config = decideModel(req,parsed.data.approval,advisorProvider,'content')
   if (!config) return res.status(503).json({ message: 'AI content is unavailable. You can still use profile-based templates.' })
-  const { opportunityKey, topic, ...selection } = parsed.data
+  const { opportunityKey, topic, source,language,subject } = parsed.data
+  const selection={source,language,subject}
   let opportunity
   if (opportunityKey) {
     const brief = await getBrief(req)
@@ -316,24 +321,38 @@ router.post('/:businessId/content-draft', requireActivePlan, async (req, res) =>
     res.status(502).json({ message: 'AI could not produce a valid draft. Your current post was not changed.' })
   }
 })
+router.get('/:businessId/website-draft',requireActivePlan,(req,res)=>{
+  if(!paidActive(req.workspace))return res.sendStatus(403)
+  res.json({data:choiceDetails(req,()=>websiteDraftProviders()[0],'website')})
+})
 router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   if(!paidActive(req.workspace))return res.status(403).json({message:'A paid plan is required for AI website drafts.'})
-  const parsed=z.object({language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),requirements:z.string().trim().max(500)}).strict().safeParse(req.body)
+  const parsed=copyRequest.safeParse(req.body)
   if(!parsed.success)return res.status(400).json({message:'Invalid website preferences.'})
   const configs=websiteDraftProviders()
-  const config=configs[0]
+  const config=decideModel(req,parsed.data.approval,()=>configs[0],'website')
   if(!config)return res.status(503).json({message:'AI provider unavailable.'})
   const local=Boolean(req.growthBusiness.localOffer&&simpleSetupEnabled(req.workspaceId))
+  const {review,language,style,requirements}=parsed.data
+  const selection={language,style,requirements}
+  const reviewing=Boolean(req.growthBusiness.localOffer&&reviewPilot(req.workspaceId))
+  if(review&&!reviewing)return res.sendStatus(403)
+  if(style==='Explore'&&(!reviewing||!review||!config.workspace))return res.sendStatus(403)
+  const source=reviewing?reviewedSource(req,config,parsed.data):req.growthBusiness
+  if(!source)return res.status(409).json({message:'Check access and review the current business details again.'})
+  const designs=local&&studioOffer(req)
+  if(designs&&!designs.providers.includes(config.provider))return res.sendStatus(409)
   const makeDraft=async()=>{
     const reservation=await reserveAI(req,'website-draft',config)
     if(!reservation)throw Object.assign(Error('Daily limit'),{status:429})
     try{
       // Local merchants consent to one named provider. Preserve legacy fallback elsewhere.
-      for(const candidate of local?[config]:configs){
+      for(const candidate of local||config.workspace?[config]:configs){
         let draft
         try {
-          draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config:candidate,
+          draft=await generateWebsiteDraft({business:source,selection,config:candidate,plan:req.workspace.plan,
             advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
+          if(reviewing)checkReviewedText(draft)
         } catch {continue}
         await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed',provider:candidate.provider,model:candidate.model}})
         return {...draft,provider:candidate.provider,model:candidate.model}
@@ -355,17 +374,17 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
 })
 // Consent is specific to the selected provider, copy and action. Unlike a
 // background job, this request cannot retry or fall back to another provider.
-const studioAllowed=req=>req.workspaceRole==='owner'&&Boolean(req.user.emailVerified||req.user.phoneVerifiedAt)&&paidActive(req.workspace)
-const studioProviders=req=>process.env.STUDIO_AGENT_ENABLED==='false'?[]:[...websiteDraftProviders(),...extraWriters(req.workspaceId)]
+const studioAllowed=req=>Boolean(trialWriter(req))||req.workspaceRole==='owner'&&Boolean(req.user.emailVerified||req.user.phoneVerifiedAt)&&paidActive(req.workspace)
+const studioProviders=req=>req.workspace.plan==='trial'?[trialWriter(req)].filter(Boolean):process.env.STUDIO_AGENT_ENABLED==='false'?[]:[...websiteDraftProviders(),...extraWriters(req.workspaceId)]
  .filter(c=>!['credentials','unknown-model'].includes(writerStatus(c.provider)))
  .sort((a,b)=>Number(writerStatus(b.provider)==='available')-Number(writerStatus(a.provider)==='available'))
 router.get('/:businessId/studio-agent',async(req,res)=>{
- if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ if(!studioAllowed(req))return res.status(403).json({message:'Verify the owner account and check AI availability for this plan.'})
  const [daily,monthly]=await Promise.all([quota(req),shopBalance(req.workspace)])
  res.json({providers:studioProviders(req).map(c=>c.provider),tasks:agentTasks(extended(req)),daily,monthly})
 })
 router.post('/:businessId/studio-agent',requireActivePlan,async(req,res)=>{
- if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ if(!studioAllowed(req))return res.status(403).json({message:'Verify the owner account and check AI availability for this plan.'})
  const parsed=agentRequest.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Check the brief and provider consent.'})
  const input=parsed.data,advanced=extended(req)

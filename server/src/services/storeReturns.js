@@ -1,3 +1,4 @@
+import {buyerOrderFilter} from './storeBuyer.js'
 import {allocate} from './storeTax.js'
 import {recordStock} from './inventoryLedger.js'
 import mongoose from 'mongoose'
@@ -32,7 +33,7 @@ export function registerReturnRoutes(router,{visible,publicStore,storeAllowed,ra
   const parsed=input.safeParse(req.body)
   if(!parsed.success)return res.status(400).json({message:'Enter the order reference, original phone number and return reason.'})
   const {reference,phone,reason}=parsed.data
-  const scope={...req.storeScope,reference,customerPhone:phone}
+  const scope={...req.storeScope,...await buyerOrderFilter(req,res),reference,customerPhone:phone}
   const order=await StoreOrder.findOne(scope).lean()
   if(!order)return res.status(404).json({message:'Order not found.'})
   if(!canRequestReturn(order))return res.status(409).json({message:'This order is outside its return window or already has a return request.'})

@@ -1,5 +1,6 @@
 """Real checkout in a mobile browser. Owner confirmation uses a separate browser session. Mail delivery is simulated."""
 import base64
+import hashlib
 import json
 import os
 import re
@@ -23,7 +24,8 @@ with sync_playwright() as p:
         assert response.status == status, (path,response.status,response.text()[:400])
         if status < 300:
             return response.json().get("data")
-    signup = browser.new_page(viewport={"width":360,"height":800})
+    signup_context = browser.new_context(viewport={"width":360,"height":800})
+    signup = signup_context.new_page()
     signup.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
     signup.goto(base+"/login?mode=register")
     # Retain coverage of the original neutral account and post-verification route choice.
@@ -152,6 +154,8 @@ with sync_playwright() as p:
     expect(looks.first).to_have_attribute("aria-pressed","true")
     signup.get_by_label("Doosri category dekhein").select_option("food")
     expect(signup.locator(".gs-full-site article.pb-site")).to_have_attribute("data-layout","Restaurant")
+    signup.locator(".gs-full-site .ds-cta button").click()
+    expect(signup.locator(".gs-full-site .wb-catalogue")).to_be_focused()
     signup.get_by_label("Doosri category dekhein").select_option("retail")
     if os.getenv("SCREEN_DIR"):
         signup.set_viewport_size({"width":360,"height":1450})
@@ -212,6 +216,14 @@ with sync_playwright() as p:
     assert not writes, writes
     assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     print("PASS: real on-device list reader, voice preview, correction, rejection of duplicates, undo and no write before approval")
+    signup.locator(".gs-full-site .pb-item").filter(has_text="Brown sugar").click()
+    expect(signup.locator(".eq-preview select")).to_have_value("Brown sugar")
+    signup.locator(".eq-questions button").first.click()
+    expect(signup.locator(".eq-inbox")).to_contain_text("Brown sugar")
+    expect(signup.locator(".eq-preview")).to_contain_text("Kuch nahi bheja gaya")
+    expect(signup.locator(".eq-preview input")).to_have_count(0)
+    assert not writes
+    snap("sample-lead")
     save_draft=signup.get_by_role("button",name="Private draft save karein")
     signup.once("dialog",lambda d:d.dismiss())
     save_draft.click()
@@ -228,6 +240,45 @@ with sync_playwright() as p:
     expect(signup.get_by_text("Private draft save ho gaya.",exact=False)).to_be_visible()
     signup.get_by_role("button",name="Hosting aur final price").click()
     signup.get_by_label("Test address chunein").select_option(index=1)
+    signup.set_viewport_size({"width":320,"height":880})
+    signup.locator('.gq-period input[value=monthly]').check()
+    expect(signup.locator('.gq-period')).to_contain_text('2,977.14')
+    expect(signup.locator('.gq-period')).to_contain_text('5,435.08')
+    expect(signup.locator('.gq-period')).to_contain_text('5,443.34')
+    assert signup.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    signup.locator('.gq-period').evaluate("el=>window.scrollBy({top:el.getBoundingClientRect().top-110,behavior:'instant'})")
+    snap('compare-hinglish')
+    with signup.expect_response('**/launch-quote') as issued:
+        signup.get_by_role("button",name="Poori keemat dekhein").click()
+    quote=issued.value.json()['quote']
+    assert quote['billing']=='monthly' and quote['autoRenew']==False and 'internal' not in quote
+    expect(signup.locator('.gq-total')).to_contain_text('2,977.14')
+    expect(signup.locator('.gq-month')).to_contain_text('224.20')
+    expect(signup.locator('.gq-month')).to_contain_text('2,190.08')
+    signup.locator('.gq-month summary').click()
+    assert signup.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    signup.locator('.gq-month summary').click()
+    # A different tab cannot switch the billing interval or approve using the old annual contract.
+    def decision(change,expected):
+        data=dict(revision=quote['revision'],id=quote['id'],approved=True,action='approve')
+        data.update(change)
+        result=signup.request.post(issued.value.url,headers={'Authorization':issued.value.request.headers['authorization']},data=data)
+        assert result.status==expected
+    decision({},409)
+    decision({'billing':'monthly','amountMinor':1},400)
+    signup.once('dialog',lambda d:d.accept() if '2,977.14' in d.message and '224.20' in d.message else d.dismiss())
+    signup.locator('.gs-quote .gq-approve').click()
+    expect(signup.locator('.gq-status')).to_be_visible()
+    decision({'action':'rehearse'},409)
+    signup.once('dialog',lambda d:d.accept())
+    signup.locator('.gs-quote .gq-approve').click()
+    expect(signup.locator('.gq-receipt')).to_be_visible()
+    decision({'action':'rehearse','billing':'monthly'},200)
+    signup.once('dialog',lambda d:d.accept())
+    signup.locator('.gs-quote>div>div>button').last.click()
+    signup.locator('.gq-period input[value=annual]').check()
+    print('PASS: monthly vs annual, consent binds cadence, single monthly reservation, private reversal')
+    signup.set_viewport_size({"width":360,"height":800})
     signup.get_by_role("button",name="Poori keemat dekhein").click()
     expect(signup.locator(".gq-total")).to_contain_text("5,435.08")
     assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
@@ -278,11 +329,28 @@ with sync_playwright() as p:
     expect(page.locator("#enquire input[name=consent]")).not_to_be_checked()
     page.locator("#enquire input[name=name]").fill("Fixture Visitor")
     page.locator("#enquire input[type=tel]").fill("9000000001")
+    page.locator("#enquire .eq-questions button").first.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Kya ye abhi mil sakta hai?")
     page.locator("#enquire textarea").fill("Can I collect this tomorrow?")
+    page.once("dialog",lambda d:d.dismiss())
+    page.locator("#enquire .eq-questions button").last.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Can I collect this tomorrow?")
+    page.once("dialog",lambda d:d.accept())
+    page.locator("#enquire .eq-questions button").last.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Iska kya daam hai?")
+    if os.getenv("SCREEN_DIR"):
+        page.locator("#enquire").screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"buyer-enquiry.png"),animations="disabled")
+    page.locator("#enquire button[type=submit]").click()
+    assert page.locator("#enquire input[name=consent]").evaluate("el=>el.validity.valueMissing")
+    assert page.locator("#enquire input[name=consent]").evaluate("el=>el.validationMessage")=="Bhejne se pehle contact ki permission dein."
     page.locator("#enquire input[name=consent]").check()
     expect(page.locator("#enquire input[name=consent]")).to_be_checked()
-    page.get_by_role("button",name="Send request").click()
-    expect(page.get_by_text("Your enquiry was sent",exact=False)).to_be_visible(timeout=12000)
+    with page.expect_response("**/enquiries") as received:
+        page.get_by_role("button",name="Sawaal bhejein").click()
+    assert received.value.status==201
+    assert received.value.request.post_data_json["message"]=="Brown sugar · Iska kya daam hai?"
+    expect(page.get_by_text("Aapka sawaal Asha Kirana ko bhej diya hai.")).to_be_visible(timeout=12000)
+    print("PASS: private enquiry practice, editable buyer question, explicit consent and one real loopback enquiry")
     signup.goto(base+"/dashboard")
     expect(signup.locator(".gs-next")).to_contain_text("Customers ki nayi entry",timeout=15000)
     expect(signup.locator(".gs-results")).to_contain_text("Website enquiries")
@@ -302,8 +370,25 @@ with sync_playwright() as p:
     history=signup.get_by_role("button",name="Purane versions",exact=True)
     history.click()
     copies=signup.locator("dialog.gs-history")
-    expect(copies.locator(".gc-photo")).to_have_count(1)
-    copies.locator(".gc-photo").click()
+    expect(copies.locator(".gs-storage")).to_contain_text("Site storage")
+    assert copies.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    snap("storage-hinglish")
+    export_copy=copies.locator(".gc-export")
+    signup.once("dialog",lambda d:d.dismiss())
+    export_copy.click()
+    signup.once("dialog",lambda d:d.accept())
+    with signup.expect_download() as info:
+        export_copy.click()
+    bundle=json.loads(info.value.path().read_text())
+    assert bundle["format"]=="growbhaya.website" and bundle["profile"]["name"]=="Asha Kirana"
+    assert set(bundle)=={"version","format","revision","exportedAt","profile","manifest"}
+    payload={key:bundle[key] for key in ("format","version","revision","profile")}
+    canonical=signup.evaluate("value=>JSON.stringify(value)",payload).encode("utf-8")
+    assert bundle["manifest"]=={"bytes":len(canonical),"sha256":hashlib.sha256(canonical).hexdigest()}
+    print("PASS: mobile storage view, cancellation and scoped draft export")
+    published=copies.locator(".gc-photo[data-kind=public]")
+    expect(published).to_have_count(1)
+    published.click()
     expect(copies.locator("article").first).to_contain_text("Brown sugar")
     assert copies.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     snap("history-hinglish")
@@ -321,13 +406,22 @@ with sync_playwright() as p:
         assert signup.request.get(base+"/api/presence/public/"+slug).status==404
     restore_draft(restore)
     history.click()
-    expect(copies.locator(".gc-photo")).to_have_count(2)
+    expect(copies.locator(".gc-photo[data-kind=undo]")).to_have_count(1)
     copies.locator(".gc-photo").filter(has_text="Pichhla draft").click()
     restore_draft(copies.get_by_role("button",name="Pichhla draft wapas laayein",exact=True))
     print("PASS: shop owner previews, cancels, restores and undoes privately on mobile, public link stays hidden")
     print("PASS: dismissed release stays private, owner publishes, QR renders, enquiry appears in the right workspace, unpublish hides page")
     signup.wait_for_load_state("networkidle")
-    signup.close()
+    history.click()
+    expect(copies.locator(".gs-storage")).to_be_visible()
+    second=signup_context.new_page()
+    second.route("**/*", lambda r:r.fulfill(status=200,body="<html></html>",content_type="text/html"))
+    second.goto(base+"/session-switch")
+    second.evaluate("localStorage.removeItem('rankai_token')")
+    expect(copies).to_have_count(0)
+    expect(signup.locator(".gs-designer")).to_have_count(0)
+    print("PASS: closing the account session in a second tab removes private previews and export controls")
+    signup_context.close()
     print("PASS: signup, OTP, device draft, language switching, preview, validation, retry, private approval and shop to builder")
     # The signup, operator, buyer and delivery scenarios share the loopback IP.
     # Give the second journey a full API window. Do not disable any server limiter.

@@ -1,3 +1,4 @@
+import {runDueReview} from './agencyStudio.js'
 import { randomUUID } from 'node:crypto'
 import mongoose from 'mongoose'
 import Workspace from '../models/workspace.js'
@@ -148,6 +149,7 @@ async function tick() {
   })
   const schedule = await claimSchedule(now)
   if (schedule) await runSchedule(schedule)
+  await runDueReview()
 }
 export function startGrowthMonitoring() {
   if (timer) return

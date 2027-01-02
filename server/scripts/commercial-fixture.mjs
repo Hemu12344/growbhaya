@@ -1,3 +1,5 @@
+import {checkStudio} from './studio-checks.mjs'
+import {checkAgency} from './agency-checks.mjs'
 import {mock} from 'node:test'
 import {runAIScan} from '../src/services/ai/aiScan.service.js'
 import Business from '../src/models/Business.js'
@@ -138,6 +140,8 @@ try{
   await decide('export',3).expect(409)
   assert.equal(await PlatformAudit.countDocuments({action:'client_report_export'}),1)
   console.log('PASS: three properties, paid-plan gate, sign-off race, private single-client output, stale approval and withdrawal')
+  await checkAgency({first,second,account,shop,branch,other,post,get,admin})
+  await checkStudio({first,second,account,branch,post,get,admin})
   const prompts=['Who makes ceramics in Jaipur?']
   const providers=['claude','perplexity']
   const command={businessId:shop.id,prompts,providers}

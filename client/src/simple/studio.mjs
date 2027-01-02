@@ -37,7 +37,7 @@ const palettes=[
  ['Ocean',/\b(blue|ocean|neela|nila)\b|नीला|नीली|ब्लू/u],
  ['Plum',/\b(purple|plum|baingani|violet)\b|बैंगनी|पर्पल/u],
 ]
-const ranks=[/\b(first|pehla|pahla|one|1)\b|पहला|पहली|एक|१/u,/\b(second|doosra|dusra|two|2)\b|दूसरा|दूसरी|दो|२/u,/\b(third|teesra|tisra|three|3)\b|तीसरा|तीसरी|तीन|३/u]
+const ranks=[/\b(first|pehla|pahla|one|1)\b|पहला|पहली|(?<![\p{L}\p{M}])एक(?![\p{L}\p{M}])|१/u,/\b(second|doosra|dusra|two|2)\b|दूसरा|दूसरी|^दो(?:$|\s)|२/u,/\b(third|teesra|tisra|three|3)\b|तीसरा|तीसरी|तीन|३/u,/\b(fourth|chautha|choutha|four|4)\b|चौथा|चौथी|चार|४/u,/\b(fifth|paanchva|five|5)\b|पाँचवाँ|पाँच|५/u]
 // Resolve reversible presentation commands only. No voice instruction can
 // publish, grant permission, choose a plan, change inventory or call billing.
 export function spokenDesign(words,looks,visible,selected){

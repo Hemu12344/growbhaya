@@ -1,0 +1,6 @@
+.ga-evidence{margin:18px 0;font-size:14px}
+.ga-evidence>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr));gap:8px;margin:8px 0}
+.ga-evidence section{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 10px;border:1px solid #8894aa55;background:#8894aa0b;padding:12px;border-radius:12px}
+.ga-evidence section b{font-weight:600}
+.ga-evidence section span{font-variant-numeric:tabular-nums;font-weight:700}
+.ga-evidence small{font-size:12px;grid-column:1/-1;color:var(--softH,#526273)}

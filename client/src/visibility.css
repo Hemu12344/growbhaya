@@ -1,0 +1,17 @@
+.gr-evidence{overflow-wrap:anywhere;container-type:inline-size}
+.gr-evidence .gr-heading,.gr-evidence a{display:inline-flex;gap:6px;align-items:center;font-weight:650;font-size:14px;color:var(--linkH)}
+.gv .gr-evidence h2{margin:.35em 0 0;letter-spacing:-.03em}
+.gr-evidence>p,.gr-evidence .gr-audit p,.gr-evidence small{font-size:14px;color:var(--softH);margin:0;line-height:1.55}
+.gr-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gr-numbers>div,.gr-audit{background:#8476fd0d;border:1px solid var(--edgeH);border-radius:15px;padding:16px;display:grid;gap:6px}
+.gr-numbers b{font-size:clamp(20px,4cqi,30px);letter-spacing:-.04em}
+.gr-audit>div{padding:9px 0;border-top:1px solid var(--edgeH);font-size:15px}
+.gr-source{display:grid;gap:10px;margin:16px 0}
+.gr-source>div{display:grid;gap:3px;border-left:3px solid #998cff;padding:4px 0 4px 13px;font-size:14px}
+.gr-evidence ol{padding:0 0 0 20px;margin:12px 0;line-height:1.55}
+.gr-evidence li{margin-block:8px}
+@container(max-width:510px){
+ .gr-numbers{grid-template-columns:minmax(0,1fr)}
+ .gr-numbers>div{display:flex;align-items:center;justify-content:space-between;padding:10px 13px}
+ .gr-numbers b{font-size:18px}
+}

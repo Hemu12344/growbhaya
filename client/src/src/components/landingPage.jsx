@@ -1,3 +1,5 @@
+import Entry from '../../v2/Entry'
+import {journeys} from '../../v2/paths.mjs'
 import FirstStep from '../../studio/FirstStep'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import LandingPreferences from '../../landing/LandingPreferences'
@@ -28,7 +30,7 @@ const oldLinks = {
 }
 
 const questions = [
-  ['Can I try Growbhaya without a card?', 'Yes. The trial lasts 30 days. You can review plan limits on the pricing page and choose whether to buy more time.'],
+  ['Can I try Growbhaya without a card?', 'Yes. Your signup page shows your trial duration. You can review plan limits on the pricing page and choose whether to buy more time.'],
   ['Do I need an existing website?', 'No. You can create a business page from your details. You can also track a website you already own.'],
   ['Which plan includes an online store?', 'Growth, Max and Enterprise support a store and booking requests. Payment collection depends on your merchant setup.'],
   ['How do I check Google and Bing rankings?', 'Add your website and a search phrase. With SerpApi connected, Growbhaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.'],
@@ -43,7 +45,7 @@ function CallToAction({link,label,trial}) {
       <Link className="gb-primary" to={link}>{label}<ArrowRight size={19}/></Link>
       <Link className="gb-secondary" to="/demo"><CirclePlay size={20}/>Explore demo</Link>
     </div>
-    {trial&&<div className="gb-trial"><Check size={15}/>30 days free<Check size={15}/>No card required</div>}
+    {trial&&<div className="gb-trial"><Check size={15}/>Free trial<Check size={15}/>No card required</div>}
   </>
 }
 
@@ -196,6 +198,11 @@ export default function LandingPage({ site, auth, Theme }) {
   },[page,path,hash])
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
+  const index=journeys.findIndex(row=>row.path===path)
+  if(index>=0||(path==='/'&&import.meta.env.VITE_GROWBHAYA_V2!=='false'&&!new URLSearchParams(search).has('themes')&&!hash))return <>
+    <link rel="canonical" href={marketingOrigin(window.location.origin)+path}/>
+    <Entry key={path} {...{content,signed,index}}/>
+  </>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>
     <link rel="canonical" href={marketingOrigin(window.location.origin)+path}/>
     {path==='/' && marketingOrigin(window.location.origin)==='https://growbhaya.com' && <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://growbhaya.com/#organization","name":"Growbhaya","url":"https://growbhaya.com/"},{"@type":"WebSite","@id":"https://growbhaya.com/#website","name":"Growbhaya","url":"https://growbhaya.com/","publisher":{"@id":"https://growbhaya.com/#organization"}},{"@type":"SoftwareApplication","@id":"https://growbhaya.com/#software","name":"Growbhaya","url":"https://growbhaya.com/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Build business websites and online stores, manage enquiries and understand search and AI visibility.","publisher":{"@id":"https://growbhaya.com/#organization"}}]})}</script>}

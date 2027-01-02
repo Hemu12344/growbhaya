@@ -1,3 +1,4 @@
+import {bindBrief} from '../../v2/paths.mjs'
 import {clearPreview,keepPreview} from '../../simple/shopHandoff.mjs'
 import { AuthContext } from './authState'
 import { scheduleEffect } from '../../scheduleEffect.js'
@@ -148,7 +149,8 @@ export function AuthProvider({ children }) {
 
     localStorage.setItem('rankai_token', payload.token)
 
-    if(preview)keepPreview(sessionStorage,payload,preview)
+    if(details.signup?.intent)bindBrief(sessionStorage,payload,details.signup.intent)
+      if(preview)keepPreview(sessionStorage,payload,preview)
     localStorage.setItem(
       'rankai_onboarding_pending',
       'true'

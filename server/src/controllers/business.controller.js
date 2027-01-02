@@ -157,6 +157,7 @@ filter.isActive = false
 
 const [businesses, total] = await Promise.all([
 Business.find(filter)
+.select(req.workspaceRole==='owner'?'+onboarding':'')
 .sort({ createdAt: -1 })
 .skip((page - 1) * limit)
 .limit(limit)

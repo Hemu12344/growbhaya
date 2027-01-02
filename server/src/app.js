@@ -5,6 +5,7 @@ import monitoring from './routes/monitoring.js'
 import reputation from './routes/reputation.js'
 import presenceAuth from './middleware/requireAuth.js'
 import presenceRoles from './middleware/requireWorkspaceRole.js'
+import operations from './routes/operations.js'
 import presence from './routes/presence.js'
 import {receiveStoreWebhook} from './routes/storePayments.js'
 import campaigns from './routes/campaigns.js'
@@ -96,6 +97,7 @@ app.use('/api/growth', growth)
 app.use('/api/monitoring', monitoring)
 app.use('/api/campaigns', campaigns)
 app.use('/api/presence', presence)
+app.use('/api/operations', operations)
 app.use('/api/reputation', reputation)
 app.use('/api/scans', scanRoutes)
 app.use('/api/prompts', promptRoutes)

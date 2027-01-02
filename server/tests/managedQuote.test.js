@@ -39,3 +39,45 @@ test('gross, net, reserve and contribution reconcile in paise for all eight scen
   assert.equal(i.reserve,Math.ceil(p.totalMinor*336/10000))
  }
 })
+
+test('monthly quotes fund setup and an annual name up front and round every bill before summing',()=>{
+ const sum=values=>Object.values(values).reduce((a,b)=>a+b,0)
+ for(const custom of [false,true])for(const store of [false,true]){
+  const website=store?{enabled:true,commerce:{mode:'manual'}}:undefined
+  const site={...page,draft:{...page.draft,website}}
+  const {customer:c,internal:i}=quoteTerms(site,addresses(page)[Number(custom)],'growth','monthly')
+  assert.deepEqual([c.billing,c.months,c.termsVersion,c.sandbox,c.autoRenew],['monthly',1,2,true,false])
+  assert.equal(c.custom,custom)
+  assert.equal(c.store,store)
+  assert.ok(c.first.lines.setup>0)
+  assert.equal(c.regular.lines.setup+c.anniversary.lines.setup,0)
+  assert.equal(c.first.lines.domain,custom?90000:0)
+  assert.equal(c.regular.lines.domain,0)
+  assert.equal(c.anniversary.lines.domain,custom?110000:0)
+  for(const k of ['first','regular','anniversary']){
+   assert.equal(sum(c[k].lines),c[k].netMinor)
+   assert.equal(c[k].taxMinor,Math.ceil(c[k].netMinor*18/100))
+   assert.equal(c[k].totalMinor,c[k].netMinor+c[k].taxMinor)
+   assert.equal(i[k].contribution+sum(i[k].cost)+i[k].reserve,c[k].netMinor)
+   assert.ok(i[k].contribution*10000>=i[k].targetBps*c[k].netMinor)
+   assert.equal(c[k].internal,undefined)
+  }
+  for(const [year,initial] of [['year','first'],['renewal','anniversary']]){
+   assert.equal(sum(c[year].lines),c[year].netMinor)
+   for(const key of ['netMinor','taxMinor','totalMinor'])
+    assert.equal(c[year][key],c[initial][key]+11*c.regular[key])
+  }
+ }
+ assert.throws(()=>quoteTerms(page,'any.test','trial','custom'),/period/)
+ assert.deepEqual(quoteTerms(page,'any.test','trial'),quoteTerms(page,'any.test','trial','annual'))
+})
+test('monthly test prices require both restricted workspace lists',async()=>{
+ const {monthlyQuoteEnabled}=await import('../src/config/merchantPilot.js')
+ const id='f'.repeat(24)
+ const env={NODE_ENV:'staging',MANAGED_QUOTE_WORKSPACES:id,MANAGED_MONTHLY_QUOTE_WORKSPACES:id}
+ assert.equal(monthlyQuoteEnabled(id,env),true)
+ for(const patch of [{NODE_ENV:'production'},{MANAGED_MONTHLY_QUOTE_WORKSPACES:'*'},
+  {MANAGED_QUOTE_WORKSPACES:''},{MANAGED_MONTHLY_QUOTE_WORKSPACES:''}]){
+  assert.equal(monthlyQuoteEnabled(id,{...env,...patch}),false)
+ }
+})

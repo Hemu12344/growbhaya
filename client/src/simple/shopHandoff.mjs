@@ -1,3 +1,5 @@
+import {pendingCover} from './coverPhoto.mjs'
+import {handoffWork,forgetWork} from './firstWebsite.mjs'
 import {draftKey,emptyDraft,readDraft,validDetails} from './draft.mjs'
 import {validChoice} from './startChoice.mjs'
 import {privateInput} from '../landing/freeTools.mjs'
@@ -11,12 +13,13 @@ const validId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/.test(value)
 export function keepPreview(storage,payload,preview,now=Date.now()){
   try {
     clearPreview(storage)
+    if(preview?.firstWork)return handoffWork(storage,payload,preview)
     const user=payload?.user?.id, workspace=payload?.workspace
     if(!preview||payload.created===false||workspace?.guidedStart!=='local'||
       !validId(user)||!validId(workspace.id)||!validChoice('local',preview.language))return false
-    const {name,city,offer,category,language,siteChoices,preferredDesign}=preview
+    const {name,city,offer,category,language,siteChoices,preferredDesign,channel}=preview
     const until=now+lifetime
-    const clean=readDraft(JSON.stringify({name,city,offer,category,language,siteChoices,preferredDesign,step:'review',until}),null,now)
+    const clean=readDraft(JSON.stringify({name,city,offer,category,language,siteChoices,preferredDesign,channel,step:'review',until}),null,now)
     if(!clean||!validDetails(clean)||[name,city,offer,category].some(privateInput))return false
     storage.setItem(slot,JSON.stringify({key:draftKey(user,workspace.id),...clean,until}))
     return true
@@ -37,6 +40,17 @@ export function readPreview(storage,key,now=Date.now()){
   return null
 }
 
+// Preserve a reviewed registration (including its site choices) ahead of the
+// short "what do you do?" path. The owner must still review and confirm.
+export function resumeRegistration(storage,user,workspace,now=Date.now()){
+  if(user?.workspaceRole!=='owner'||!workspace?.simpleSetup?.first||
+    !workspace.simpleSetup.firstWebsite||workspace.guidedStart!=='local')return null
+  const key=draftKey(user.id||user._id,workspace.id)
+  return key?readPreview(storage,key,now):null
+}
+
 export function clearPreview(storage){
+  pendingCover.clear()
+  forgetWork(storage)
   try{storage.removeItem(slot)}catch{ /* Storage may be unavailable in private browsing. */ }
 }

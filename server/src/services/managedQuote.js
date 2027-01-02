@@ -5,7 +5,7 @@ import {isDeepStrictEqual} from 'node:util'
 import mongoose from 'mongoose'
 import {rateLimit} from 'express-rate-limit'
 import {z} from 'zod'
-import {quoteEnabled} from '../config/merchantPilot.js'
+import {monthlyQuoteEnabled,quoteEnabled} from '../config/merchantPilot.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {storeMode} from './storeCommerce.js'
@@ -14,8 +14,8 @@ import {premiumError,websiteTier} from './premiumWebsite.js'
 // INR paise. Planning assumptions only. The simulated registrar never uses the network.
 const taxBps=1800,feeAndLossBps=336,targetBps=3000
 const charge=(amount,bps)=>Math.ceil(amount*bps/10000)
-export function annualPrice({custom,store,renewal}){
-  const cost={
+function annualCost({custom,store,renewal}){
+  return {
     domain:custom?(renewal?110000:90000):0,
     hosting:store?96000:60000,
     support:store?90000:54000,
@@ -23,6 +23,11 @@ export function annualPrice({custom,store,renewal}){
     setup:renewal?0:store?75000:40000,
     acquisition:renewal?0:24103
   }
+}
+export function annualPrice(input){
+  return invoice(annualCost(input))
+}
+function invoice(cost){
   const fixed=Object.values(cost).reduce((a,b)=>a+b,0)
   const retained=1-targetBps/10000-(1+taxBps/10000)*feeAndLossBps/10000
   let netMinor=Math.ceil(fixed/retained/100)*100
@@ -47,9 +52,34 @@ export function addresses(page){
   return ['/p/'+(page.handle||page.slug),stem+'.test',stem+'-'+place+'.test','my-'+stem+'.test']
 }
 
-export function quoteTerms(page,address,plan){
+// A monthly customer may stop after month one. Domain, setup and acquisition
+// must be funded when incurred. Never finance them from assumed future renewals.
+function monthPrice(custom,store,period){
+  const cost=annualCost({custom:custom&&period!=='regular',store,renewal:period!=='first'})
+  for(const key of ['hosting','support','search'])cost[key]=Math.ceil(cost[key]/12)
+  return invoice(cost)
+}
+function twelveMonths(initial,regular){
+  const sum=field=>initial[field]+11*regular[field]
+  return {netMinor:sum('netMinor'),taxMinor:sum('taxMinor'),totalMinor:sum('totalMinor'),
+    lines:Object.fromEntries(Object.keys(initial.lines).map(key=>[key,initial.lines[key]+11*regular.lines[key]]))}
+}
+export function quoteTerms(page,address,plan,billing='annual'){
   const store=storeMode(page.draft.website)!=='enquiry'
   const custom=address.endsWith('.test')
+  if(billing==='monthly'){
+    const first=monthPrice(custom,store,'first')
+    const regular=monthPrice(custom,store,'regular')
+    const anniversary=monthPrice(custom,store,'anniversary')
+    return {
+      customer:{address,revision:page.revision,plan,store,custom,currency:'INR',months:1,taxBps,termsVersion:2,billing,
+        first:first.customer,regular:regular.customer,anniversary:anniversary.customer,
+        year:twelveMonths(first.customer,regular.customer),renewal:twelveMonths(anniversary.customer,regular.customer),
+        autoRenew:false,sandbox:true},
+      internal:{first:first.internal,regular:regular.internal,anniversary:anniversary.internal,feeAndLossBps}
+    }
+  }
+  if(billing!=='annual')throw Error('Unknown billing period')
   const year=annualPrice({custom,store,renewal:false})
   const renewal=annualPrice({custom,store,renewal:true})
   return {
@@ -60,16 +90,18 @@ export function quoteTerms(page,address,plan){
 }
 
 const revision=z.number().int().positive()
+const billing=z.enum(['annual','monthly']).optional()
 const command=z.discriminatedUnion('action',[
-  z.object({action:z.literal('rehearse'),revision,id:z.uuid(),approved:z.literal(true)}).strict(),
-  z.object({action:z.literal('quote'),revision,address:z.string().max(80)}).strict(),
-  z.object({action:z.literal('approve'),revision,id:z.uuid(),approved:z.literal(true)}).strict(),
+  z.object({action:z.literal('rehearse'),billing,revision,id:z.uuid(),approved:z.literal(true)}).strict(),
+  z.object({action:z.literal('quote'),billing,revision,address:z.string().max(80)}).strict(),
+  z.object({action:z.literal('approve'),billing,revision,id:z.uuid(),approved:z.literal(true)}).strict(),
   z.object({action:z.literal('cancel'),revision,id:z.uuid(),approved:z.literal(true)}).strict()
 ])
 const view=q=>q&&({id:q.id,state:q.state,expiresAt:q.expiresAt,...q.terms.customer,...(q.rehearsal?{rehearsal:q.rehearsal}:{})})
-const valid=(q,page,plan)=>q&&+q.expiresAt>Date.now()&&q.revision===page.revision&&
+const period=q=>q.terms.customer.billing??'annual'
+const valid=(q,page,plan)=>q?.terms?.customer&&['annual','monthly'].includes(period(q))&&+q.expiresAt>Date.now()&&q.revision===page.revision&&
   addresses(page).includes(q.terms.customer.address)&&
-  isDeepStrictEqual(q.terms,quoteTerms(page,q.terms.customer.address,plan))
+  isDeepStrictEqual(q.terms,quoteTerms(page,q.terms.customer.address,plan,period(q)))
 
 export function registerManagedQuotes(router,Presence,roles,active){
   const path='/manage/:id/launch-quote'
@@ -80,13 +112,22 @@ export function registerManagedQuotes(router,Presence,roles,active){
     const page=await Presence.findOne(req.pageScope).select('+launchQuote').lean()
     if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace),req.workspace))return res.sendStatus(409)
     const current=page.launchQuote
-    res.json({revision:page.revision,addresses:addresses(page),rehearsalEnabled:rehearsalEnabled(req.workspaceId),
+    const options=addresses(page)
+    // Compare quotes without reserving a domain or replacing any approval.
+    const estimates=monthlyQuoteEnabled(req.workspaceId)?options.map(address=>{
+      const annual=quoteTerms(page,address,req.workspace.plan).customer
+      const monthly=quoteTerms(page,address,req.workspace.plan,'monthly').customer
+      return {address,annualMinor:annual.year.totalMinor,firstMinor:monthly.first.totalMinor,
+        regularMinor:monthly.regular.totalMinor,yearMinor:monthly.year.totalMinor}
+    }):undefined
+    res.set('Cache-Control','private, no-store').json({revision:page.revision,addresses:options,estimates,rehearsalEnabled:rehearsalEnabled(req.workspaceId),
       quote:valid(current,page,req.workspace.plan)?view(current):null})
   })
   router.post(path,...guards,rateLimit({windowMs:60000,limit:45}),async(req,res)=>{
     const parsed=command.safeParse(req.body)
     if(!parsed.success)return res.sendStatus(400)
-    const {action,address,revision,id}=parsed.data
+    const {action,address,revision,id,billing='annual'}=parsed.data
+    if(billing==='monthly'&&!monthlyQuoteEnabled(req.workspaceId))return res.sendStatus(404)
     if(action==='rehearse'&&!rehearsalEnabled(req.workspaceId))return res.sendStatus(404)
     if(action==='rehearse'){
       const pending=await pendingChecks(req)
@@ -102,14 +143,16 @@ export function registerManagedQuotes(router,Presence,roles,active){
       if(action==='quote'){
         if(!addresses(page).includes(address))return null
         if(current&&old.state!=='cancelled'){
-          if(old.terms.customer.address===address)return view(old)
+          if(old.terms.customer.address===address&&period(old)===billing)return view(old)
           return null
         }
         if(old?.rehearsal)await reverseTestLaunch(req,session,revision)
         next={id:randomUUID(),revision,state:'ready',expiresAt:new Date(Date.now()+15*60000),
-          terms:quoteTerms(page,address,req.workspace.plan)}
+          terms:quoteTerms(page,address,req.workspace.plan,billing)}
       }else{
         if(!current||old.id!==id)return null
+        // A legacy client can cancel a quote but cannot accept monthly terms.
+        if(action!=='cancel'&&period(old)!==billing)return null
         if(action==='rehearse'){
           next=await rehearse(req,session,old)
           if(!next)return null

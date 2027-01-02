@@ -64,6 +64,8 @@ const lines={
   alternative:['Use email or Google','ईमेल या Google चुनें','Email ya Google chunein'],
   signIn:['Use a mobile number','मोबाइल नंबर से लॉग इन करें','Mobile se login karein'],
   sandbox:['Test only • No SMS is sent','सिर्फ़ परीक्षण • असली एसएमएस नहीं जाएगा','Sirf test • Asli SMS nahi jayega'],
+  storeWants:['What would you like in your store?','अपनी दुकान में क्या दिखाना चाहते हैं?','Store mein kya dikhana chahte hain?'],
+  creditHint:['One credit for three AI designs. Manual edits are free.','एक क्रेडिट में तीन AI डिज़ाइन। खुद बदलाव मुफ़्त हैं।','Ek credit mein teen AI designs. Khud edit karna free hai.'],
   wants:['What would you like on your website?','आप अपनी वेबसाइट पर क्या दिखाना चाहते हैं?','Aap apni website par kya dikhana chahte hain?'],
   items:['Products & services','सामान और सेवाएँ','Products aur services'],
   gallery:['Photos','तस्वीरें','Photos'],

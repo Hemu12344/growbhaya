@@ -15,7 +15,7 @@ export default function Pricing({site,link,label,signed}) {
     <div className="gb-intro">
       <span>Pricing</span>
       <h1>Choose your plan</h1>
-      <p>Start with a 30-day trial. Paid plans are prepaid in Indian rupees. You decide when to renew.</p>
+      <p>{site.trialDays===14?'Eligible new accounts get 14 days from verified activation. Existing access is preserved.':site.trialDays===30?'Start with a 30-day trial.':'Your trial terms are shown at registration.'} Paid plans are prepaid in Indian rupees. You decide when to renew.</p>
     </div>
     {!plans ? <p role="status">{offline?'Prices are temporarily unavailable. Please try again shortly.':'Loading current plans…'}</p> :
       <>

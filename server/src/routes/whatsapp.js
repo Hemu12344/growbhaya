@@ -1,3 +1,4 @@
+import {alertConsent} from '../services/orderAlerts.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { z } from 'zod'
@@ -56,6 +57,7 @@ export async function receiveWebhook(req,res) {
  for(const {connection:c,providerId,peer,text,occurredAt} of incomingTexts(payload,{...config,connections})){
    const [business,workspace]=await Promise.all([Business.exists({_id:c.businessId,workspaceId:c.workspaceId,isActive:true}),Workspace.exists({_id:c.workspaceId,status:'active'})])
    if(!business||!workspace)continue
+   if(await alertConsent(c,peer,text,occurredAt))continue
    try{
     await WhatsAppMessage.updateOne({...scope(c),providerId},{$setOnInsert:{...scope(c),providerId,peer,text,occurredAt,direction:'in',status:'received'}},{upsert:true})
    }catch(e){if(e.code!==11000)throw Error('Unable to store WhatsApp event.')}

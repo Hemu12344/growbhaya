@@ -4,7 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import request from 'supertest'
 import mongoose from 'mongoose'
 assert.equal(process.env.NODE_ENV,'test')
-Object.assign(process.env,{JWT_SECRET:randomBytes(40).toString('hex'),LOCAL_MARKET_ENABLED:'true',
+Object.assign(process.env,{LOCAL_SELECTION_WORKSPACES:'',JWT_SECRET:randomBytes(40).toString('hex'),LOCAL_MARKET_ENABLED:'true',
   OTP_ENROLLMENT:'off',STORE_LIVE_CHECKOUT:'false',RANKAI_BILLING_MODE:'test'})
 const {default:api}=await import('../src/app.js')
 const {createToken}=await import('../src/controllers/auth.controller.js')
@@ -44,18 +44,45 @@ try{
   const slug=race.find(r=>r.status===200).body.slug
   const url='/api/presence/market/'+slug
   const read=()=>request(api).get(url)
-  const {listing,version}=(await read().expect('Cache-Control','no-store').expect(200)).body
+  process.env.MARKET_VISITS_ENABLED='false'
+  await request(api).post(url+'/visit').send({}).expect(404)
+  process.env.MARKET_VISITS_ENABLED='true'
+  const {listing,version,countViews}=(await read().expect('Cache-Control','no-store').expect(200)).body
   assert.deepEqual(listing,draft)
+  assert.equal((await get().expect(200)).body.selectionVersion,undefined)
+  process.env.LOCAL_SELECTION_WORKSPACES=other.id
+  assert.equal((await read().expect(200)).body.selectionVersion,undefined)
+  process.env.LOCAL_SELECTION_WORKSPACES=workspace.id
+  assert.equal((await get().expect(200)).body.selectionVersion,version)
+  assert.equal((await read().expect(200)).body.selectionVersion,version)
+  process.env.LOCAL_SELECTION_WORKSPACES=''
   const buyer={id:randomUUID(),version,basket:[{index:1,quantity:2}],phone:'+919000000001',name:'Buyer',consent:true}
+  assert.equal(countViews,true)
+  const {SiteVisit,totals}=await import('../src/routes/siteStats.js')
+  const {shopResults}=await import('../src/services/shopResults.js')
+  const scope={workspaceId:workspace._id,businessId:shop._id}
+  await SiteVisit.init()
+  const view={id:buyer.id,version,channel:'qr'}
+  const visit=body=>request(api).post(url+'/visit').send(body)
+  await visit({...view,phone:buyer.phone}).expect(400)
+  await visit({...view,version:version+1}).expect(409)
+  await Promise.all([visit(view).expect(204),visit(view).expect(204)])
   const send=body=>request(api).post(url+'/enquiries').send(body)
   await send({...buyer,consent:false}).expect(400)
-  await send({...buyer,version:1}).expect(409)
   await send({...buyer,workspaceId:other.id}).expect(400)
   await Promise.all([send(buyer).expect(201),send(buyer).expect(201)])
+  const summary=await shopResults(scope,false,7)
+  assert.deepEqual([summary.visits,summary.enquiries,summary.views],[1,1,{site:0,store:1,qr:1}])
+  assert.equal(await SiteVisit.countDocuments({...scope,converted:true}),1)
+  assert.equal((await totals(scope,7)).visits,0)
+  assert.equal((await shopResults({...scope,workspaceId:other._id},false,7)).visits,0)
   const leads=await Lead.find({}).lean()
   assert.equal(leads.length,1)
   assert.equal(String(leads[0].workspaceId),workspace.id)
   assert.match(leads[0].notes,/2 × Coffee/)
+  await send({...buyer,id:randomUUID()}).expect(201)
+  assert.deepEqual((await shopResults(scope,false,7)).views,{site:0,store:2,qr:1})
+  console.log('PASS store and QR counts, duplicate view/enquiry, fallback, tenant and hosted site isolation')
   const update=values=>Workspace.updateOne({_id:workspace._id},{$set:values})
   await update({trialEndsAt:new Date(0)})
   await read().expect(404)

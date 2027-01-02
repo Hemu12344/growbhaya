@@ -1,4 +1,5 @@
 """Public registration with synthetic email. Run through server/scripts/guided-registration.mjs."""
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 import os, shutil, sys
@@ -24,7 +25,7 @@ def snap(page, name):
     page.evaluate("document.fonts.ready")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),name
     if shots:
-        page.screenshot(path=str(Path(shots)/(name+'.png')),animations="disabled",full_page=name not in ("store-owner","store-share","store-ready"))
+        page.screenshot(path=str(Path(shots)/(name+'.png')),animations="disabled",full_page=not name.startswith("counter") and name not in ("shop","store-owner","store-share","store-ready"))
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
@@ -136,6 +137,10 @@ with sync_playwright() as pw:
     assert 'मीरा' not in p.evaluate('JSON.stringify(sessionStorage)')
     website=p.get_by_role('link',name='Meri website taiyar karein')
     expect(website).to_be_visible(timeout=15000)
+    expect(p.locator('.mc-home')).to_be_visible()
+    expect(p.locator('.mc-store strong')).to_contain_text('3 / 5')
+    expect(p.locator('.mc-share')).to_have_count(0)
+    expect(p.locator('.mc-home a[href*="tool=orders"]')).to_have_count(0)
     snap(p,'shop')
     hub=p.url
     p.locator('a[href*="tool=market"]').first.click()
@@ -200,7 +205,14 @@ with sync_playwright() as pw:
     expect(p.locator('.gb-verify-hold')).to_contain_text('GST')
     snap(p,'builder')
     p.goto(hub)
-    p.locator('a[href*="tool=market"]').first.click()
+    expect(p.locator('.mc-hero a')).to_have_attribute('href',re.compile('filter=New'))
+    expect(p.locator('.mc-share a').first).to_have_attribute('href',re.compile('https://wa.me/'))
+    expect(p.locator('.mc-store a[target=_blank]').last).to_have_attribute('href',url)
+    for width in [320,390,1280]:
+        p.set_viewport_size({'width':width,'height':970})
+        snap(p,'counter'+str(width))
+    p.set_viewport_size({'width':390,'height':890})
+    p.locator('.mc-share a').last.click()
     expect(p.locator('.mk-link img')).to_be_visible()
     expect(p.locator('.mk-preview')).to_have_count(0)
     p.once('dialog',lambda d:d.accept())
@@ -211,6 +223,8 @@ with sync_playwright() as pw:
     buyer.close()
     print('PASS trial catalogue, prices, owner approval, QR, Hindi buyer, enquiry and hide')
     p.goto(hub)
+    expect(p.locator('.mc-home')).to_be_visible()
+    expect(p.locator('.mc-share')).to_have_count(0)
     p.locator('.gs-today').get_by_role('link',name='Meri website').click()
     expect(p.locator('.gs-full-site')).to_contain_text('₹35.50')
     print('PASS approved store to first private website, existing draft preserved after link retirement')

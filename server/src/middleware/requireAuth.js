@@ -1,3 +1,4 @@
+import {activateTrial} from '../services/verifiedTrial.js'
 import {verificationStep} from '../services/registrationChecks.js'
 import {mobilePilot} from '../config/mobileSignup.js'
 import {withSpendWorkspace} from '../services/aiSpend.js'
@@ -104,7 +105,11 @@ message: "Workspace is unavailable.",
 }
 
 req.user = user;
-req.workspace = workspace;
+try{req.workspace=await activateTrial(workspace,user,membership.role)}
+catch(err){
+ if(err.code===11000)return res.status(409).json({message:'A trial has already been activated. Please contact support.'})
+ return res.status(503).json({message:'Could not verify trial status. Retry in a moment.'})
+}
 req.workspaceId = workspace._id;
 req.workspaceRole = membership.role;
 req.dashboardAccess = membership.advancedDashboard;

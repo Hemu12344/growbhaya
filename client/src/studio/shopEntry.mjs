@@ -16,7 +16,7 @@ export function prepareRegistration(info){
  const draft=profileFor(info)
  if(!draft)return null
  const key=crypto.randomUUID()
- pending={key,draft}
+ pending={key,draft:{...draft,channel:'store'}}
  return key
 }
 export function shopForRegistration(key,language){

@@ -1,8 +1,19 @@
+import {trialSiteOptions} from '../services/trialSite.js'
+import {nearbyEnabled} from '../services/nearby.js'
+import {newTerms} from '../services/verifiedTrial.js'
+import {trialWriter} from '../services/trialWriter.js'
+import {customerAccess} from '../services/customerAccess.js'
+import {designAccess as actionDesignAccess,storeDesigner} from '../services/actionDesign.js'
+import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
+import {merchantHomeEnabled} from '../services/merchantHome.js'
+import {studioOffer} from '../services/designStudio.js'
 import {hasMarket} from '../services/localMarket.js'
 import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdentity.js'
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
+import {reviewAvailable,reviewPilot} from '../services/copyReview.js'
+import {modelChoices,publicChoice} from '../services/modelRouting.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -61,6 +72,7 @@ name: workspace.name,
 brandPhoto: workspace.brandPhoto||'',
 plan: workspace.plan,
 status: workspace.status,
+trialDays:workspace.trialVersion==='verified-v2'?14:30,
 trialStartsAt: workspace.trialStartsAt,
 trialEndsAt: workspace.trialEndsAt,
 paidEndsAt: workspace.paidEndsAt,
@@ -116,7 +128,7 @@ const signup=registrationFields(req.body?.signup)
 if(!signup)return res.status(400).json({message:'Choose an available registration option.'})
 let user, token
 await mongoose.connection.transaction(async session => {
-  workspace = new Workspace({...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
+  workspace = new Workspace({...newTerms(),...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
   user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[ownerMembership(workspace)]})
   workspace.owner=user._id
   await enrollSignup(req,user,workspace,session)
@@ -231,16 +243,37 @@ async function setupFeatures(req) {
   const {key,model}=setupProvider()
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
-  const entry={...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const channel=existing&&req.workspace.guidedStart==='local'?(await Business.findOne({_id:existing._id,workspaceId:req.workspaceId}).select('entryChannel').lean())?.entryChannel:undefined
+  const websiteOnly=channel==='website'
+  const entry={orders:!websiteOnly&&websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(!websiteOnly&&merchantHomeEnabled(req)?{merchantHome:true}:{}),...(!websiteOnly&&hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
+  const trialSite=channel==='website'&&trialSiteOptions(req)[0]
+  if(trialSite)entry.trialSite=publicChoice(trialSite)
+  if(channel!=='work'&&channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(publicChoice)}
+  if(firstWebsiteAllowed(req)){
+    if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
+    if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),
+      ...(process.env.LOCAL_QUICK_ENQUIRY==='true'&&websiteTier(req.workspace)==='basic'?{quickEnquiry:true}:{})}
+    if(entry.market)entry.siteToStore=true
+  }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
+  const designs=studioOffer(req)
+  const offered=modelChoices(req,'website')
+  const writerConfig=offered===null?websiteDraftProviders()[0]:offered.find(x=>!designs||designs.providers.includes(x.provider))
+  const onboarding=modelChoices(req,'setup')
+  const copyReview=reviewPilot(req.workspaceId)
+  const writer=(!copyReview||reviewAvailable(req,writerConfig))?writerConfig?.provider:undefined
   return {simpleSetup:{
     ...entry,
+    ...(copyReview?{copyReview:true}:{}),
     credits:await shopBalance(req.workspace),
-    websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
-    designAI:req.dashboardAccess?briefProvider()?.provider:undefined,
+    websiteAI:websiteTier(req.workspace)!=='basic'&&(!designs||designs.providers.includes(writer))?writer:undefined,
+    designs,
+    designAI:!designs&&req.dashboardAccess?briefProvider()?.provider:undefined,
     brief:!existing?briefProvider()?.provider:undefined,
-    orders:websiteTier(req.workspace)==='advanced',
-    ai:Boolean(key && model),
+    ...(writer&&writerConfig?.version?{writerChoice:publicChoice(writerConfig)}:{}),
+    ...(onboarding?.length?{setupChoice:publicChoice(onboarding[0])}:{}),
+    ai:onboarding===null?Boolean(key&&model):Boolean(onboarding.length),
   }}
 }
 
@@ -265,6 +298,8 @@ data: {
 user: safeUser(req.user, membership.role),
 workspace: {
   ...getWorkspaceResponse(req.workspace),
+  access:customerAccess(req),
+  trialWriter:Boolean(trialWriter(req)),
   ...await setupFeatures(req),
   ...await deskFeatures(req),
   extraScanProviders:extendedScanProviders(req.workspaceId),

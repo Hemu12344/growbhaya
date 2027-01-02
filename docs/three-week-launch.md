@@ -1,4 +1,5 @@
 # Growbhaya delivery plan through 21 January 2027
+The [two-week pilot decision](two-week-pilot.md) supersedes the dates below. Retain this document as the historical engineering record.
 
 Kickoff 31 December 2026 IST · [Draft PR 33](https://github.com/Hemu12344/growbhaya/pull/33) · [Acceptance criteria and engineering estimates](commercial-pilot.md#remaining-release-sequence) · [Phase 2 verification](phase-2-verification.md)
 

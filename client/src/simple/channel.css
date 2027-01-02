@@ -1,0 +1,21 @@
+.fw-start .lc-choice{display:grid;max-width:680px;margin:clamp(16px,3vh,32px) auto 22px;gap:14px}
+.fw-start .lc-choice button{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(9px,3vw,18px);padding:clamp(13px,4vw,23px);background:var(--gs-card);color:var(--gs-muted);text-align:left;font:inherit;font-size:1rem;line-height:1.5;cursor:pointer;border:1px solid var(--gs-border);border-radius:22px}
+.fw-start .lc-choice button:first-child span:first-child{background:#ddf6ee;color:#086652}
+.fw-start .lc-choice button span:first-child{display:grid;place-items:center;width:clamp(38px,10vw,52px);aspect-ratio:1;background:#e7edff;color:#344fba;border-radius:14px}
+.fw-start .lc-choice button:is(:hover,:focus-visible){border-color:var(--gs-purple)}
+.fw-start .lc-choice b{display:block;color:var(--gs-ink);font-size:clamp(1.12rem,4vw,1.45rem);margin-bottom:5px}
+.lc-choice~p{max-width:46ch;color:var(--gs-muted);margin:16px auto}
+.fw-start .lc-sample{border-radius:18px;overflow:hidden;margin:12px auto;background:var(--gs-card);border:1px solid var(--gs-border)}
+.fw-start .lc-sample header{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;text-align:left;background:linear-gradient(120deg,#103836,#17685b);padding:clamp(18px,3vw,30px);color:white}
+.lc-sample header strong{font-size:1.3rem}
+.lc-sample header span{grid-column:2;display:flex;gap:6px;align-items:center}
+.lc-sample>div{padding:0 18px}
+.lc-sample>div b{display:block;padding:14px 0;border-bottom:1px solid var(--gs-border);text-align:start;font-size:1rem}
+.lc-sample .fw-link{margin:auto}
+.fw-start .lc-choice+.fw-speak{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#5136b4;color:#fff;min-height:52px;max-width:100%;padding:12px 20px;border:0;border-radius:18px;font:inherit;font-weight:650;cursor:pointer}
+.fw-start .lc-choice+.fw-speak[aria-pressed=true]{background:#973838}
+.lc-sample[data-cover]{border-radius:18px;overflow:hidden;margin:12px auto 20px;border:1px solid var(--gs-border,#e2e3ea)}
+.lc-sample[data-cover]>div{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px;overflow-wrap:anywhere}
+.lc-sample[data-cover][data-grid=tiles]>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+.lc-sample[data-cover]>div b{font:550 14px/1.4 system-ui;border:0;padding:10px 12px;border-radius:10px}
+.lc-sample[data-cover] .fw-link{padding:10px 16px;color:var(--vs-ink);text-decoration:underline}

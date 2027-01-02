@@ -1,0 +1,13 @@
+.gs-storage{color:var(--ink);background:var(--tint);padding:16px;border-radius:18px;margin:12px 0}
+.gs-storage h3,.gs-storage small,.gs-storage dt,.gs-storage dl>div{display:flex;align-items:center;gap:7px}
+.gs-storage h3{font:650 15px/1.38 system-ui;margin:0;flex-wrap:wrap}
+.gs-storage h3 span{margin-left:auto;font-size:18px;letter-spacing:-.025em}
+.gs-storage .gs-meter{display:flex;gap:2px;height:9px;overflow:hidden;border-radius:8px;margin:14px 0}
+.gs-storage dl>div{justify-content:space-between;font-size:14px;line-height:1.45;margin:5px 0}
+.gs-storage dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.gs-storage dt:before{content:'';width:9px;height:9px;border-radius:3px}
+.gs-storage :is(i,div):nth-child(1) dt:before,.gs-storage i:nth-child(1){background:#7257d3}
+.gs-storage div:nth-child(2) dt:before,.gs-storage i:nth-child(2){background:#118677}
+.gs-storage div:nth-child(3) dt:before,.gs-storage i:nth-child(3){background:#d69127}
+.gs-storage small{align-items:flex-start;font-size:13px;color:var(--copy);line-height:1.5}
+.gs-history .gs-storage button.gc-export{background:var(--paper);color:var(--accent);justify-content:center;border:1px solid var(--edge);width:100%;margin:14px 0 0;min-height:44px;padding:9px;font-weight:650;font-size:14px}

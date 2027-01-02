@@ -16,3 +16,16 @@
 .gq-receipt ul{display:grid;gap:6px;list-style:none;padding:0;font-size:14px}
 .gq-receipt li{display:flex;align-items:center;gap:8px}
 .gq-receipt svg{color:#128664}
+.gq-period{min-inline-size:0;border:0;margin:8px 0 16px;padding:0}
+.gq-period legend{font-size:14px;font-weight:650;padding:0}
+.gs-quote .gq-period label{cursor:pointer;display:flex;align-items:start;gap:10px;border:1px solid var(--edge);border-radius:15px;padding:14px;margin:8px auto;color:var(--ink)}
+.gq-period label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:color-mix(in srgb,var(--accent) 7%,var(--paper))}
+.gq-period label:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+.gv .gs-quote .gq-period input{flex:0 0 20px;accent-color:var(--accent);width:20px;min-height:20px;height:20px;margin:1px 0;padding:0}
+.gq-period span{display:grid;gap:3px;flex:1;min-width:0}
+.gq-period strong{font-size:21px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.gs-quote .gq-period small{font-size:14px;line-height:1.45;color:var(--copy)}
+.gq-month details{padding:0 12px;background:color-mix(in srgb,var(--accent) 6%,var(--paper));border-radius:12px}
+.gq-month summary{cursor:pointer;font-size:14px;font-weight:650;padding:14px 0}
+.gs-quote .gq-month dl>div{flex-wrap:wrap}
+.gs-quote .gq-month dd{margin-left:auto}

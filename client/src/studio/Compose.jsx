@@ -1,3 +1,4 @@
+import LayoutBuild from '../v2/LayoutBuild'
 import {useEffect,useRef,useState} from 'react'
 import {Check,ChevronRight,Sparkles,X} from 'lucide-react'
 import {Link} from 'react-router-dom'
@@ -103,6 +104,7 @@ function Cloud({site,id,product,t,task:initial,request,review}){
      <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
     </select></label>
    </div>
+   {busy&&['look','website'].includes(task)&&<LayoutBuild language={lang} name={facts.name} work={facts.context} items={facts.items}/>}
    <label>{t(['Instructions','निर्देश','Instructions'])}<textarea autoComplete="off" disabled={busy} rows={3} maxLength={500} value={instruction} onChange={e=>{agree('');write(e.target.value)}}/></label>
    <details><summary>{t(['Review text to share','साझा होने वाला टेक्स्ट','Kya share hoga'])}</summary>
     <p>{facts.name}</p><p>{facts.context}</p><p>{facts.items.join(' · ')}</p>
@@ -127,7 +129,7 @@ export default function Compose({site,t,id,product=false,apply,request='',intent
  })
  const {user,workspace}=useAuth()
  const [expanded,expand]=useState(!!request)
- const enabled=!previewOnly&&user?.workspaceRole==='owner'&&(user.emailVerified||user.mobileVerified)&&workspace?.plan&&workspace.plan!=='trial'
+ const enabled=!previewOnly&&user?.workspaceRole==='owner'&&(user.emailVerified||user.mobileVerified)&&workspace?.plan&&(workspace.plan!=='trial'||(!product&&workspace.trialWriter===true))
  const free=product?['product']:['hero','story','faq','short']
  const options={...taskLabels,hero:['New intro','नया परिचय','Naya intro'],short:['Shorten','छोटा करें','Short karein']}
  function suggest(task){

@@ -80,3 +80,26 @@
 .mk-ready>strong{display:block;background:#e6f5ed;padding:12px;border-radius:10px}
 .mk-ready>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 6px;border-bottom:1px solid var(--line)}
 .mk-ready>div small{flex-shrink:0}
+.mk-source{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;background:color-mix(in srgb,var(--accent) 7%,var(--paper));color:var(--ink);padding:16px;border:1px solid var(--edge);border-radius:16px;margin:14px 0}
+.mk .mk-source p{margin:4px 0;font-size:14px}
+.mk .mk-source button{min-height:44px;padding:9px 14px}
+
+.mk .mk-pick{margin:16px 0;padding:clamp(12px,2.5vw,24px);background:#fff;border:1px solid #bfded4;border-radius:18px;overflow-wrap:anywhere}
+.mk .mk-pick summary{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none;font-size:17px;font-weight:750;color:#105951}
+.mk .mk-pick summary::-webkit-details-marker{display:none}
+.mk .mk-pick summary svg:first-child{background:#e0f4ed;padding:10px;box-sizing:content-box;border-radius:12px}
+.mk .mk-pick summary svg:last-child{margin-left:auto}
+.mk .mk-pick[open] summary svg:last-child{transform:rotate(180deg)}
+.mk .mk-pick .mk-list,.mk .mk-pick .mk-panel{border:1px solid #d9e4e1;min-width:0}
+.mk .mk-pick .mk-primary{margin-bottom:12px}
+.mk .mk-picked{background:#e2f6ed;color:#12493f;padding:16px;border-radius:14px;margin:4px 0 18px}
+.mk .mk-picked a,.mk .mk-picked button{min-height:44px;display:inline-flex}
+.mk .mk-picked ul{padding-left:20px}
+.mk .mk-picked p{color:#245248}
+.mk .mk-picked .mk-actions{margin-top:10px}
+@media(max-width:540px){.mk .mk-pick .mk-product{flex-wrap:wrap}.mk .mk-pick .mk-panel,.mk .mk-pick .mk-body{padding:12px}.mk .mk-pick .mk-stepper{margin-left:auto}}
+.mk fieldset.ls-items{display:flex;flex-wrap:wrap;align-items:start;gap:8px;margin:10px 0 22px;padding:0;border:0;min-width:0}
+.mk .ls-items legend{padding:0 0 12px;font-size:16px;font-weight:630;white-space:normal}
+.mk .ls-items button{width:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid #b7c7df;background:white;color:#174098;border-radius:24px;padding:10px 14px;min-height:44px;overflow-wrap:anywhere;white-space:normal}
+.mk .ls-items button[aria-pressed=true]{background:#edf5ee;border-color:transparent;color:#205b45;opacity:1}
+.mk .ls-items p{font-size:14px;text-align:left}

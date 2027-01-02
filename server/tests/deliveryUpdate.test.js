@@ -28,3 +28,10 @@ test('timing is server dated and short-lived, coordinates optional and rounded',
  for(const change of [{minutes:1},{minutes:200},{approved:false},{area:{lat:90,lng:0}},{url:'http://example.invalid'},{version:-1}])
    assert.ok(!updateInput.safeParse({...share,...change}).success)
 })
+test('area refresh requires a location and consent and does not invent an arrival time',()=>{
+ const body={action:'refresh',version:1,approved:true,area:{lat:22.542817,lng:78.25391}}
+ assert.ok(updateInput.safeParse(body).success)
+ for(const change of [{area:undefined},{approved:false},{minutes:60}])assert.equal(updateInput.safeParse({...body,...change}).success,false)
+ const now=new Date()
+ assert.deepEqual(checkpoint(body,now),{area:{lat:22.54,lng:78.25},refreshing:true,sharedAt:now,expiresAt:new Date(+now+90000)})
+})

@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom'
-import {ArrowLeft,ArrowUpRight,Box,ClipboardList,Globe2,LockKeyhole,Percent,Settings,Users} from 'lucide-react'
+import {ArrowLeft,ArrowUpRight,Box,ClipboardList,Globe2,LockKeyhole,Percent,Settings,Users,Sparkles} from 'lucide-react'
 import {Picker} from './Access'
 import {useAccess} from './useAccess'
 import {workspaceURL} from './workspace.mjs'
@@ -23,6 +23,8 @@ export default function StoreDesk({home,t,language,browse,task}){
    {page&&<>
     <small>{workspace.plan} · {orders?t(['Store tools enabled','दुकान के टूल उपलब्ध','Store tools active']):t(['Growth or higher for selling','बिक्री के लिए Growth या ऊपर','Selling ke liye Growth ya higher'])}</small>
     <div className="gf-controls">
+     {workspace.simpleSetup?.storeDesign?.options?.length>0&&access.business?.localOffer&&access.business.entryChannel!=='website'&&
+      <Link to={workspaceURL(pick,'market')+'&design=1'}><Sparkles size={19}/>{t(['Design my store with AI','AI से दुकान डिज़ाइन करें','AI se store design karein'])}<ArrowUpRight size={17}/></Link>}
      {workspace.simpleSetup?.market&&access.business?.localOffer&&access.user.workspaceRole==='owner'&&<Link to={workspaceURL(pick,'market')}><Box size={19}/>{t(['My catalogue','मेरी सूची','Mera catalogue'])}<ArrowUpRight size={17}/></Link>}
      {options.map(([id,Icon,title])=><Link key={id} data-suggest={task===id} to={orders?workspaceURL(pick,id):'/dashboard/subscription'}>
       <Icon size={19}/>{t(title)}{orders?<ArrowUpRight size={17}/>:<LockKeyhole size={17}/>}</Link>)}

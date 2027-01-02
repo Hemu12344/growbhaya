@@ -1,4 +1,4 @@
-// Exercise the public build with the private mobile transport and all workspace pilots OFF.
+// Exercise the public build with the private mobile transport off and the owner shop counter enabled.
 import assert from 'node:assert/strict'
 import {installBusinessSandbox} from './business-check-sandbox.mjs'
 import {randomBytes} from 'node:crypto'
@@ -13,6 +13,7 @@ import nodemailer from 'nodemailer'
 
 assert.equal(process.env.NODE_ENV,'test')
 Object.assign(process.env,{JWT_SECRET:randomBytes(48).toString('hex'),MOBILE_SIGNUP_PILOT:'false',
+  MERCHANT_HOME_WORKSPACES:'*',MARKET_VISITS_ENABLED:'true',
   GUIDED_REGISTRATION:'true',SIMPLE_SETUP_WORKSPACES:'',ADAPTIVE_ENTRY_WORKSPACES:'',
   MANAGED_QUOTE_WORKSPACES:'',MANAGED_LAUNCH_WORKSPACES:'',GOOGLE_CLIENT_ID:'',
   STORE_LIVE_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',SETUP_AI_PROVIDER:'',

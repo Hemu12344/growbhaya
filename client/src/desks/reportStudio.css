@@ -1,0 +1,28 @@
+.gsr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px;margin:18px 0;font-size:14px}
+.gsr>section{border:1px solid var(--edgeH);padding:clamp(14px,2cqw,22px);border-radius:16px;min-width:0}
+.gsr-plan{background:color-mix(in srgb,var(--linkH) 5%,transparent)}
+.gsr-plan header strong,.gsr-review,.gsr-tabs,.gsr-themes,.gsr-compose summary,.gsr-check,.gsr-preview,.gsr-rivals>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gsr-plan header small{font-size:12px}
+.gsr-review{color:var(--linkH);font-size:14px;margin:16px 0}
+.gsr-tabs,.gsr-compose,.gsr-rivals>div{margin-top:12px}
+.gsr-rivals>div{border-top:1px solid var(--edgeH);padding-top:10px;justify-content:space-between}
+.gsr-rivals>div b{font-variant-numeric:tabular-nums}
+.gsr-compose summary{color:var(--linkH);min-height:44px;font-weight:650;cursor:pointer}
+.gsr-compose summary::after{content:'+';margin-left:auto;font-size:18px}
+.gsr-compose[open] summary::after{content:'−'}
+.gsr-compose form{display:grid;gap:13px;grid-template-columns:minmax(0,1fr);margin:8px 0}
+.gsr-compose label:not(.gsr-check){display:grid;gap:6px}
+.gsr-compose input:not([type=checkbox]),.gsr-compose select{background:var(--paperH);color:inherit;border:1px solid var(--edgeH);width:100%;min-width:0;min-height:44px;padding:10px;border-radius:10px;font:inherit;font-size:16px}
+.gsr-preview{padding:16px;border-radius:13px;color:white;gap:10px}
+.gsr-preview>div{display:grid;flex:1 1 110px}
+.gsr-preview strong{font-size:20px;letter-spacing:-.02em}
+.gd-team .gsr-preview small{color:white;margin:0}
+.gsr-preview span{font-size:13px}
+.gsr-preview img,.gsr-brand img{width:42px;height:42px;border-radius:10px;object-fit:contain;background:white}
+.gsr button{padding:8px 12px}
+.gsr-themes i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:white}
+.gsr-themes button[aria-pressed=true]{border-color:var(--linkH)}
+.gsr-check input{width:19px;height:19px;accent-color:#6042ca}
+.gsr button[type=submit],.gsr-tabs button[aria-pressed=true]{background:#5640b8;color:white;justify-content:center}
+.gsr-brand{border-radius:14px;padding:16px;color:white;display:flex;gap:10px;align-items:center;font-size:18px;font-weight:650;margin:16px 0}
+@container(max-width:760px){.gsr{grid-template-columns:minmax(0,1fr)}}

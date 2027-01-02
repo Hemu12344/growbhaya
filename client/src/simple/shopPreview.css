@@ -30,3 +30,7 @@
 .gb-shop-sample[data-look=Elegant] .gb-products span {border:1px solid currentColor;border-radius:25px;background:transparent;color:inherit}
 .gb-shop-sample svg {flex:none}
 @media(max-width:420px){.gb-looks button[data-theme-name]{font-size:12px}.gb-shop-sample {padding:13px}.gb-wishes button{font-size:13px}}
+.ls-summary{display:grid;gap:7px;padding:21px;border:1px solid #dfe4ed;border-radius:20px;background:#fafaf9;color:#172746;overflow-wrap:anywhere}
+.ls-summary strong{font:530 26px/1.2 'DM Sans Variable',sans-serif;letter-spacing:-.035em}
+.ls-summary span{display:flex;align-items:center;gap:5px;color:#536278;font-size:14px}
+.ls-summary p{margin:5px 0 0;color:#233653;font-size:16px}

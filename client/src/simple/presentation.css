@@ -1,0 +1,30 @@
+/* Only opted-in drafts carry a display grid. Keep controls and hit areas
+   independent of the visual order of catalogue items. */
+.ap-open,.ap-result button,.mk .ap-open,.mk .ap-result button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:650 15px/1.4 system-ui;min-height:44px;border-radius:12px;border:1px solid #a5c7bd;background:#edf9f6;color:#104e44;cursor:pointer;padding:10px 16px;margin:10px 0}
+.ap-result{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font:500 15px/1.5 system-ui}
+.lc-sample[data-grid],.mk-list[data-grid] .mk-cover,.ds-cover[data-cut][data-tone]{color:var(--vs-ink);background:linear-gradient(116deg,var(--vs-paper) 35%,var(--vs-wash))}
+.lc-sample[data-grid] header,.lc-sample[data-grid] .fw-link,.mk-list[data-grid] .mk-cover :is(h1,span,svg),.ds-cover[data-cut][data-tone] .ds-intro :is(h1,p,span){color:var(--vs-ink)}
+.ds-cover[data-cut] .ds-intro .ds-cta :is(a,button){color:var(--vs-paper);background:var(--vs-ink)}
+.ds-cover[data-cut=arch] .ds-visual{border-radius:50% 50% 0 0;overflow:hidden}
+.ds-cover[data-cut=round] .ds-visual{border-radius:50%;overflow:hidden}
+.ds-cover[data-cut=soft] .ds-visual{border-radius:20px;overflow:hidden}
+.ds-cover[data-cut=cut] .ds-visual{clip-path:polygon(16% 0,100% 0,100% 85%,87% 100%,0 100%,0 15%)}
+.lc-sample[data-grid]>strong,.mk-list[data-grid] .mk-cover strong{display:block;margin:14px 0 0;color:var(--vs-accent);font:600 16px/1.35 system-ui}
+.lc-sample[data-grid]>div b{color:var(--vs-paper);background:var(--vs-ink)}
+.lc-sample[data-grid=list]>div{display:grid}
+.lc-sample[data-grid=feature]>div b:first-child{font-size:1.3em;flex-basis:100%}
+.mk-list[data-grid] .mk-cover:before{height:6px;background:var(--vs-accent)}
+.mk-list[data-grid] .mk-cover:after{background:repeating-radial-gradient(circle,transparent 0 9px,var(--vs-accent) 10px 11px);opacity:.085}
+.mk-list[data-style=Elegant] .mk-cover{text-align:center;padding:34px 18px}
+.mk-list[data-style=Elegant] .mk-cover span{justify-content:center}
+.mk-list[data-style=Elegant] .mk-cover h1,.mk-list[data-style=Editorial] .mk-cover h1{font:500 clamp(30px,4vw,46px)/1.15 Georgia,serif;letter-spacing:-.035em}
+.mk-list[data-style=Editorial] .mk-cover h1{font-style:italic}
+.mk-list[data-grid=tiles] .mk-body,.pb-simple-site .pb-simple-catalogue[data-grid=tiles],.bv-list[data-grid=tiles]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,151px),1fr));gap:10px}
+.mk-list[data-grid=tiles] .mk-body>:not(.mk-product){grid-column:1/-1}
+.mk-list[data-grid=tiles] .mk-product,.bv-list[data-grid=tiles] article{display:flex;flex-direction:column;align-items:start;min-width:0;border:1px solid #dce5e8;padding:13px;border-radius:14px;gap:14px}
+.mk-list[data-grid] .mk-product{flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.mk-list[data-grid=feature] .mk-product:first-of-type{background:var(--vs-paper);color:var(--vs-ink);padding:20px;border-radius:16px}
+.mk-list[data-grid=feature] .mk-product:first-of-type strong{color:inherit;font-size:21px}
+.mk-list[data-grid=feature] .mk-product:first-of-type small{color:inherit}
+:is(.pw-service-grid,.pb-simple-site .pb-simple-catalogue)[data-grid=list]{display:grid;grid-template-columns:1fr}
+:is(.pw-service-grid,.pb-simple-site .pb-simple-catalogue,.bv-list)[data-grid=feature]>:first-child{grid-column:1/-1;font-size:1.15em;padding:24px;border:1px solid currentColor;border-radius:16px}

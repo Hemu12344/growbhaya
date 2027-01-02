@@ -4,6 +4,8 @@ import shutil
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright, expect
+from business_visuals import check_visuals
+from website_start import check_website_start
 
 BASE = "http://127.0.0.1:4173"
 for _ in range(30):
@@ -75,6 +77,7 @@ def no_overflow(page):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    check_visuals(browser,BASE)
     for width in (360, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.route("**/api/**", mock)
@@ -360,26 +363,40 @@ with sync_playwright() as p:
     print("PASS: opt-in AI, quota fallback, explicit category approval, existing business and changed session")
 
     ranked=[]
+    requests=[]
+    approved=[]
+    check_website_start(browser, BASE)
     def premium(route):
         path=route.request.url.split("?")[0]
         if path.endswith("/auth/me"):
             route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Owner","workspaceRole":"owner"},
               "workspace":{"id":"first","name":"Asha Salon","plan":"starter","advancedAccess":{"status":"locked","revision":0},
-              "simpleSetup":{"first":False,"designAI":"gemini","credits":{"remaining":10,"limit":10}}}}})
+              "simpleSetup":{"first":False,"designAI":"gemini","copyReview":True,"websiteAI":"gemini","credits":{"remaining":10,"limit":10}}}}})
         elif path.endswith("/businesses"):
             route.fulfill(json={"data":[{"_id":"demo","name":"Asha Salon","category":"Salon","city":"Mathura","localOffer":"Haircuts, styling","description":"Haircuts in Mathura"}]})
         elif path.endswith("/auth/workspaces"):
             route.fulfill(json={"data":[{"id":"first","name":"Asha Salon","role":"owner"}]})
         elif path.endswith("/presence/manage/demo"):
+            if route.request.method=="PUT":
+                approved.append(route.request.post_data_json)
+                return route.fulfill(status=201,json={"draft":approved[-1]["profile"],"websiteTier":"premium","revision":1})
             assert route.request.method=="GET"
+            if approved:
+                return route.fulfill(json={"needsRegistration":False,"revision":1,"websiteTier":"premium",
+                   "draft":{**approved[0]["profile"],"studioLanguage":"en"}})
             route.fulfill(json={"needsRegistration":False,"revision":0,"websiteTier":"premium"})
+        elif path.endswith("/growth/demo/website-draft"):
+            requests.append(route.request.post_data_json)
+            route.fulfill(json={"data":{"provider":"gemini","headline":"Asha Salon in Mathura",
+                "tagline":"Talk to Asha about a haircut or a new style.","cta":"Ask about a haircut","aboutTitle":"Meet Asha",
+                "design":"Modern","theme":"Plum","about":"Do not apply","commerce":{"mode":"online"}}})
         elif path.endswith("/experience"):
             route.fulfill(json={"data":{"mode":"simple","language":"en"}})
         elif path.endswith("/simple/styles"):
             ranked.append(route.request.post_data_json)
             route.fulfill(json={"data":{"picks":[8,5,0]}})
         elif path.endswith("/simple/credits"):
-            route.fulfill(json={"remaining":9,"limit":10})
+            route.fulfill(json={"remaining":9-len(requests),"limit":10})
         else:
             workspace(route)
     page=browser.new_page(viewport={"width":390,"height":840})
@@ -406,10 +423,79 @@ with sync_playwright() as p:
         page.evaluate("scrollTo(0,0)")
         page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"premium-sample.png"),animations="disabled")
         page.set_viewport_size({"width":390,"height":840})
+    writer=page.locator(".gb-writer")
+    writer.locator("summary").click()
+    write=writer.get_by_role("button",name="Write my page",exact=False)
+    writer.get_by_role("textbox").fill("www.invalid")
+    expect(write).to_be_disabled()
+    page.evaluate("""void(window.SpeechRecognition=class {
+        start(){this.onresult({results:[[{transcript:'Short and friendly',confidence:.98}]]});this.onend()}
+        abort(){}
+    })""")
+    page.once("dialog",lambda d:d.accept())
+    writer.get_by_role("button",name="Speak").click()
+    expect(writer.get_by_role("textbox")).to_have_value("Short and friendly")
+    page.once("dialog",lambda d:d.dismiss())
+    write.click()
+    assert not requests
+    dialogs=[]
+    page.once("dialog",lambda d:(dialogs.append(d.message),d.accept()))
+    write.click()
+    rows=writer.get_by_role("checkbox")
+    expect(rows).to_have_count(4)
+    assert all(v in dialogs[0] for v in ["Gemini","1 credit","Asha Salon","Short and friendly","Mathura"])
+    assert len(requests)==1 and requests[0]["review"]=={"provider":"gemini","consent":True,
+      "facts":{"name":"Asha Salon","city":"Mathura","category":"Salon","localOffer":"Haircuts, styling"}}
+    assert requests[0]["requirements"]=="Short and friendly"
+    expect(page.locator(".gs-approval small")).to_contain_text("8 / 10")
+    accept=writer.get_by_role("button",name="Show in preview")
+    expect(accept).to_be_disabled()
+    rows.first.check()
+    title=page.locator(".gs-full-site h1").first
+    expect(title).to_have_text("Asha Salon")
+    no_overflow(page)
+    if os.getenv("SCREEN_DIR"):
+        page.set_viewport_size({"width":390,"height":1280})
+        writer.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        writer.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"copy-review.png"),animations="disabled")
+        page.set_viewport_size({"width":390,"height":840})
+    accept.click()
+    expect(title).to_have_text("Asha Salon in Mathura")
+    expect(page.locator(".gs-full-site")).not_to_contain_text("Talk to Asha")
+    writer.get_by_role("button",name="Remove AI text").click()
+    expect(title).to_have_text("Asha Salon")
+    writer.locator("summary").click()
+    accept.click()
+    expect(title).to_have_text("Asha Salon in Mathura")
+    assert len(requests)==1 and not approved
     page.get_by_role("button",name="Toggle site navigation").click()
     page.get_by_role("navigation",name="Website navigation").get_by_role("button",name="Services",exact=True).click()
     expect(page.get_by_role("heading",name="Products & services",exact=True)).to_be_visible()
+    page.once("dialog",lambda d:d.dismiss())
+    page.locator(".gs-approval .gs-save").click()
+    assert not approved
+    page.once("dialog",lambda d:d.accept())
+    with page.expect_response("**/presence/manage/demo"):
+        page.locator(".gs-approval .gs-save").click()
+    assert len(approved)==1 and approved[0]["action"]=="draft"
+    saved=approved[0]["profile"]
+    assert saved["website"]["headline"]=="Asha Salon in Mathura" and not saved["website"]["tagline"]
+    assert not saved["website"].get("commerce") and saved["about"]=="Haircuts in Mathura"
+    page.reload()
+    page.get_by_role("button",name="Make changes",exact=True).click(timeout=15000)
+    contact=page.locator(".pb-device .ds-cta button").first
+    expect(contact).to_be_visible()
+    assert contact.evaluate(r"""button=>{
+        const css=getComputedStyle(button)
+        const luminance=rgb=>rgb.match(/\d+/g).slice(0,3).map(v=>Number(v)/255)
+          .map(c=>c<=0.04045?c/12.92:((c+.055)/1.055)**2.4)
+          .reduce((total,c,i)=>total+c*[.2126,.7152,.0722][i],0)
+        const fg=luminance(css.color),bg=luminance(css.backgroundColor)
+        return css.backgroundColor.startsWith('rgb(')&&(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)>=4.5
+    }"""), "The manual preview lost the cover's contact button colours"
+    no_overflow(page)
     page.close()
+    print("PASS: voice, cancel, scoped writer consent, one of four suggestions, undo, no extra credit and private save")
     print("PASS: premium local owner explores nine looks, approves a model shortlist and chooses a multi-page preview")
 
     stock=[]

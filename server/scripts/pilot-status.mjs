@@ -1,5 +1,6 @@
 // Run after the PR checks, outside those jobs. Never approve a deployment,
 // change a check result, or call the production API from this probe.
+import {workflowEvidence} from './release-workflows.mjs'
 import {pathToFileURL} from 'node:url'
 import {checkRelease} from './check-release.mjs'
 import {apiTarget} from '../../client/src/apiTarget.mjs'
@@ -14,6 +15,7 @@ export function evaluateRuns(sha,runs){
   const previews=runs.filter(r=>r.app?.slug===amplify)
   if(runs.some(r=>r.head_sha!==sha))blockers.push('Unexpected check revision')
   for(const name of required)if(!actions.some(r=>r.name===name))blockers.push('Missing job '+name)
+  if(actions.filter(r=>r.name==='checks').length!==2)blockers.push('Expected both push and pull request CI jobs')
   if(previews.length!==1)blockers.push('Expected one Amplify check, found '+previews.length)
   const checks=[...actions,...previews].map(r=>{
     const result=r.status==='completed'?r.conclusion:r.status
@@ -22,7 +24,7 @@ export function evaluateRuns(sha,runs){
   })
   return {checks,blockers}
 }
-async function checkStage(origin,staging,sha,request){
+export async function checkStage(origin,staging,sha,request){
   const health=await request(staging+'/api/health/ready',options())
   const body=health.status===200&&await health.json()
   if(body?.pilotStaging!==true||body.revision!==sha)throw Error('Staging safeguards or revision missing')
@@ -33,7 +35,7 @@ async function checkStage(origin,staging,sha,request){
     if(![200,204,403].includes(test.status)||test.headers.has('access-control-allow-origin'))
       throw Error('Staging origin isolation not established')
   }
-  await checkRelease(origin,staging,sha,sha,request)
+  await checkRelease(origin,staging,sha,sha,request,{paired:true})
 }
 export async function pilotStatus(pr,sha,staging,request=fetch){
   if(!/^[1-9]\d{0,8}$/.test(String(pr))||!/^[a-f0-9]{40}$/.test(sha))throw Error('Expected a PR number and full commit SHA')
@@ -42,10 +44,14 @@ export async function pilotStatus(pr,sha,staging,request=fetch){
     if(response.status!==200)throw Error('GitHub check unavailable ('+response.status+')')
     return response.json()
   }
+  let initial
   async function verifyHead(){
     const pull=await github('/pulls/'+pr)
-    if(pull.state!=='open'||pull.head?.sha!==sha||pull.head.repo?.full_name!=='Hemu12344/growbhaya')
+    if(!pull.head?.ref||pull.base?.ref!=='main'||!/^[a-f0-9]{40}$/.test(pull.base.sha)||
+       pull.base.repo?.full_name!=='Hemu12344/growbhaya'||pull.state!=='open'||pull.head?.sha!==sha||pull.head.repo?.full_name!=='Hemu12344/growbhaya')
       throw Error('PR closed, foreign or head changed')
+    if(initial&&(initial.base.sha!==pull.base.sha||initial.head.ref!==pull.head.ref))throw Error('PR source or base changed during probe')
+    initial=pull
   }
   await verifyHead()
   const runs=[]
@@ -59,12 +65,15 @@ export async function pilotStatus(pr,sha,staging,request=fetch){
   }
   if(new Set(runs.map(r=>r.id)).size!==total||runs.length!==total)throw Error('Incomplete GitHub evidence')
   const {checks,blockers}=evaluateRuns(sha,runs)
+  const workflows=await workflowEvidence(pr,initial.head,runs,github)
+  blockers.push(...workflows.blockers)
   const preview=runs.find(r=>r.app?.slug===amplify&&r.conclusion==='success')?.details_url
   const expected=new RegExp('^https://pr-'+pr+'-[a-z0-9]+--growbhaya-b9nwrd[.]amplify[.]app/?$')
   const origin=expected.test(preview)?new URL(preview).origin:null
   let paired=false
   if(!origin)blockers.push('Verified preview URL unavailable')
-  else {
+  if(!staging)blockers.push('Isolated Render staging origin required')
+  if(!blockers.length){
     const page=await request(origin+'/',options())
     const html=page.status===200?await page.text():''
     const correct=html.includes('name="growbhaya-revision" content="'+sha+'"')
@@ -78,7 +87,7 @@ export async function pilotStatus(pr,sha,staging,request=fetch){
     }
   }
   await verifyHead()
-  return {pr,sha,origin,paired,checks,blockers,passed:!blockers.length}
+  return {pr,sha,base:initial.base.sha,origin,paired,checks,workflows:workflows.evidence,blockers,passed:paired&&!blockers.length}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{

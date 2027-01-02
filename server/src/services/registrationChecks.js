@@ -2,7 +2,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import mongoose from 'mongoose'
 import Audit from '../models/PlatformAudit.js'
 import {LoginMobile} from './loginIdentity.js'
-import {smsScope} from './indiaSMS.js'
+import {phoneChannel} from './phoneDelivery.js'
 
 // A first mobile challenge proves possession only. It never issues a session.
 // The receipt is consumed in the same transaction as the new local account.
@@ -20,9 +20,7 @@ export function verificationStep(user,env=process.env){
 }
 
 export function transport(req){
-  const scope=smsScope(req.headers.origin)
-  if(!scope||(scope.test&&typeof req.app.locals.sendDualCode!=='function'))return null
-  return scope
+  return phoneChannel(req,'whatsapp')||phoneChannel(req)
 }
 
 export async function issueProof(req,session,mobileRef){
@@ -64,6 +62,12 @@ export async function enrollSignup(req,user,workspace,session){
   user.dualVerification=true
   // New invited members of a local workspace take the email-first path.
   if(workspace.guidedStart!=='local'||String(workspace.owner)!==String(user._id))return
+  // Optional local inbox-first entry uses the same restricted member flow
+  // as professional signup. No workspace tools until BOTH proofs exist.
+  if(req.body.verifyPhoneAfterEmail===true&&req.body.mobileProof===undefined&&phoneChannel(req,'whatsapp')){
+    user.signupEmailRequired=true
+    return
+  }
   const proof=req.body.mobileProof
   if(typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof))throw new SignupCheckError(400,'PHONE_PROOF_REQUIRED')
   const receipt=await Proof.findOneAndDelete({_id:digest(proof),host:scope.host,expires:{$gt:new Date()}},{session})

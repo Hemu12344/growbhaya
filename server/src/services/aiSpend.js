@@ -25,6 +25,8 @@ const Entry=mongoose.model('AiSpendEntry',entrySchema)
 const month=()=>new Date().toISOString().slice(0,7)
 export const withSpendWorkspace=(id,run)=>context.run(String(id),run)
 export const metering=()=>enrolled(context.getStore(),process.env.AI_SPEND_WORKSPACES)
+// Keep older installations unchanged until the explicit deployment switch is set.
+export const providerHold=(env=process.env)=>env.AI_PROVIDER_MODE!==undefined&&env.AI_PROVIDER_MODE!=='metered'
 const money=z.number().int().min(1).max(1e9)
 const config=z.object({
   version:z.string().trim().min(1).max(60),
@@ -57,6 +59,7 @@ function tokens(response){
 // Reserve on every transport attempt, including worker retries. Never persist
 // prompts or replies. Unknown outcomes keep their full hold until reconciliation.
 export async function budgeted({provider,model,prompt,maxOutput,action,grounded=false},run){
+  if(providerHold()||(process.env.AI_PROVIDER_MODE==='metered'&&!metering()))blocked()
   if(!metering())return run()
   const workspace=context.getStore()
   const p=policy()
@@ -164,4 +167,22 @@ export function extendedScanProviders(id){
     const model=process.env[prefix+'_MODEL']
     return process.env[prefix+'_API_KEY']&&model&&p?.providers[provider]&&p.providerTokens[provider]&&p.rates[provider+'/'+model]
   }).map(([provider])=>provider)
+}
+
+// Publishing a list of providers in the design studio requires a priced model
+// and both spend and token ceilings. Each transport still reserves atomically.
+export function hasDesignBudget(id,plan,provider,model){
+  if(providerHold()||!enrolled(id,process.env.AI_SPEND_WORKSPACES))return false
+  const p=policy()
+  return Boolean(p?.plans[plan]&&p.planTokens[plan]&&p.providers[provider]&&
+    p.providerTokens[provider]&&p.rates[provider+'/'+model])
+}
+
+// No network, no credentials returned and no customer data in setup diagnostics.
+export function fundingSummary(provider,model){
+  const p=policy()
+  const rates=!!p?.rates[provider+'/'+model]
+  const caps=!!(p?.providers[provider]&&p?.providerTokens[provider])
+  const plans=['trial','starter','growth','agency','enterprise'].filter(k=>p?.plans[k]&&p?.planTokens[k])
+  return {rates,caps,plans}
 }

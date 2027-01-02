@@ -1,0 +1,26 @@
+.vt-goals,.vt-options{margin:16px 0;font-size:14px;color:var(--ink);line-height:1.45}
+.vt-goals>div,.vt-options>div,.vt-style fieldset>div{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.gv .vt-goals button,.gv .vt-options button,.gv .pc .vt-style button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:1 1 auto;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:1.35}
+.gv .vt-goals>div button{flex:1 1 110px;flex-direction:column;align-items:flex-start;min-height:82px}
+.gv :is(.vt-goals,.vt-options,.pc .vt-style) button[aria-pressed=true]{background:#edeaff;color:#34216e;border-color:#7454d6;box-shadow:inset 0 0 0 1px #7454d6}
+.gv :is(.vt-goals,.vt-options,.pc .vt-style) button:disabled{opacity:.6}
+.gv .vt-goals small{font-size:11px}
+.gv .vt-goals p,.gv .vt-options small,.gv .vt-style small{font-size:13px;color:var(--copy);margin:6px 0}
+.vt-style{border:1px solid var(--edge);border-radius:15px;margin:8px 0 12px;padding:0 11px;font-size:14px}
+.vt-style summary{display:flex;align-items:center;gap:8px;font-weight:650;min-height:46px;cursor:pointer}
+.vt-style summary svg:last-child{margin-left:auto}
+.vt-style[open] summary svg:last-child{transform:rotate(180deg)}
+.vt-style fieldset{padding:0;border:0;min-width:0;margin:10px 0}
+.vt-style legend{font-size:13px;font-weight:650}
+.vt-style img{width:35px;height:35px;object-fit:cover;border-radius:6px}
+.gv .pc .vt-style fieldset button{padding:5px 6px;min-width:40px}
+.vt-style [data-field=scene] button{flex-direction:column}
+.vt-style [data-field=scene] i{display:block;width:48px;height:28px;background:linear-gradient(90deg,#8392ca 40%,transparent 40%),repeating-linear-gradient(#c6ceed 0 5px,#f6f9ff 5px 8px);border-radius:4px}
+.vt-style [data-option=poster] i{transform:scaleX(.78);background:linear-gradient(#8392ca 55%,transparent 55%),repeating-linear-gradient(#c6ceed 0 5px,#f6f9ff 5px 8px)}
+.vt-style [data-option=showroom] i{transform:scaleX(-1)}
+.vt-style [data-field=tone] i{width:26px;height:26px;border-radius:50%}
+.gv .pc .vt-style button[data-option=book],.gv .pc .vt-style button[data-option=display]{font:17px Georgia,serif}
+.gv .pc .vt-style button[data-option=display]{font-style:italic}
+.vt-style small{display:block;line-height:1.5}
+.vt-style [data-field=tone]>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.gv .pc .vt-style [data-field=tone] button{min-width:0;padding:4px 1px}
