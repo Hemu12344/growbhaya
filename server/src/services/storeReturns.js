@@ -83,7 +83,7 @@ export function registerReturnRoutes(router,{visible,publicStore,storeAllowed,ra
      if(order.returnRequest.exchange){
       if(!manualResolved||order.refundedMinor)throw Error('RETURN_MANUAL')
      }else if(order.paymentMode==='live'||order.cash){
-      if((order.refundedMinor||0)!==(order.returnRequest.refundMinor??order.totalMinor))throw new Error('RETURN_REFUND')
+      if(order.refundPending||(order.refundedMinor||0)!==(order.returnRequest.refundMinor??order.totalMinor))throw new Error('RETURN_REFUND')
      }else if(manualResolved!==true)throw new Error('RETURN_MANUAL')
     }
     order.returnRequest.status=target

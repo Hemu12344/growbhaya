@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {packingList,followUp,opportunities} from '../src/merchantTasks.mjs'
 test('pack only confirmed preparing orders with eligible payments',()=>{
  const order={status:'confirmed',items:[{name:'Rice',sku:'A',quantity:2},{name:'Rice',sku:'B',quantity:1}]}
- const rows=packingList([order,...[{paymentMode:'live',paymentStatus:'paid'},{paymentMode:'live'},{paymentStatus:'refunded'},{status:'pending'},{deliveryProgress:'ready'},{testOrder:true}].map(x=>({...order,...x}))])
+ const rows=packingList([order,...[{paymentMode:'live',paymentStatus:'paid'},{paymentMode:'live'},{paymentMode:'live',paymentStatus:'paid',refundPending:true},{paymentMode:'live',paymentStatus:'paid',refundedMinor:1},{paymentStatus:'refunded'},{status:'pending'},{deliveryProgress:'ready'},{testOrder:true}].map(x=>({...order,...x}))])
  assert.deepEqual(rows.map(x=>x.quantity),[4,2])
  assert.equal(order.items[0].quantity,2)
 })

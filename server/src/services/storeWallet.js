@@ -10,7 +10,7 @@ export function walletView(orders){
   const debit=o.pointsUsed||0
   const refund=o.paymentStatus==='refunded'||o.status==='cancelled'
   const hold=['requested','approved','received'].includes(o.returnRequest?.status)
-  const credit=o.status==='fulfilled'&&o.paymentStatus==='paid'&&!o.refundedMinor&&!hold?o.pointsEarned||0:0
+  const credit=o.status==='fulfilled'&&o.paymentStatus==='paid'&&!o.refundPending&&!o.refundedMinor&&!hold?o.pointsEarned||0:0
   const restored=refund?debit:0
   balance+=credit+restored-debit
   if(entries.length<30)entries.push({reference:o.reference,createdAt:o.createdAt,credit,debit,restored,hold})
@@ -20,7 +20,7 @@ export function walletView(orders){
 
 export async function walletFor(scope,buyer,session=null){
  const rows=await StoreOrder.find({...scope,buyerId:buyer._id,pointsEarned:{$exists:true}})
-  .select('reference createdAt pointsEarned pointsUsed status paymentStatus testOrder paymentMode refundedMinor returnRequest.status')
+  .select('reference createdAt pointsEarned pointsUsed status paymentStatus testOrder paymentMode refundPending refundedMinor returnRequest.status')
   .sort({createdAt:-1}).session(session).lean()
  return walletView(rows)
 }

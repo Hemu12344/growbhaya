@@ -35,6 +35,11 @@ test('Meta receives only an authentication template and matching copy-code param
       return {ok:true,json:async()=>({messages:[{id:'wamid.fixture',message_status:'accepted'}]})}
     })
     await assert.rejects(sendAuthentication(config,details,async()=>({ok:true,json:async()=>({messages:[{id:'wamid.fake',message_status:'held_for_quality_assessment'}]})})))
+    const accepted={id:'wamid.fixture',message_status:'accepted'}
+    for(const data of [{messages:[accepted,accepted]},{messages:[accepted],contacts:[{wa_id:'wrong'}]},{messages:[accepted],contacts:[]}]){
+      await assert.rejects(sendAuthentication(config,details,async()=>Response.json(data)))
+    }
+    await sendAuthentication(config,details,async()=>Response.json({messages:[accepted],contacts:[{wa_id:details.destination.slice(1)}]}))
     await assert.rejects(sendAuthentication(config,details,async()=>({ok:false,json:async()=>({error:'private'})})),/Meta rejected/)
   }
 })

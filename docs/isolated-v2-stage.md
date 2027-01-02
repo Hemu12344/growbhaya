@@ -28,3 +28,5 @@ Run `NODE_ENV=test node server/scripts/provider-proof.mjs` only as a separate pr
 | Match test AWB through the app carrier adapter | PROOF_SHIPROCKET_TOKEN and PROOF_SHIPROCKET_TEST_AWB |
 
 The script uses fixed endpoints and GET requests. It prints statuses only. Exit 2 means at least one result is missing or unverified. An absent model in a paginated result is inconclusive. A successful read cannot establish real generation, sign-in, OTP receipt, payment or delivery. For release require separate evidence of a budgeted synthetic design and credit settlement, Google and OTP session rotation on a test device, signed test checkout and refund reconciliation, and shipment updates against a dedicated test order. Keep customer data and all raw provider payloads out of reports.
+
+See [P1 provider checks](p1-provider-outcomes.md) for dedicated, opt-in generation, authentication, test checkout and matched delivery checks.

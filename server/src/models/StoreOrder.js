@@ -56,6 +56,9 @@ const schema=new mongoose.Schema({
  },{_id:false})],default:undefined},
  paidAt:Date,
  refundedAt:Date,
+ refundPending:Boolean,
+ pendingRefundIds:{type:[String],select:false,default:undefined},
+ paymentRevision:{type:Number,select:false},
  refundedMinor:{type:Number,default:0,min:0},
  paymentAttempt:{type:String,enum:['creating','ready','review']},
  paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}

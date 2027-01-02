@@ -12,6 +12,7 @@ export async function withShopCheckout({api,auth,path,url},run){
  const keyId='rzp_test_SyntheticShop',keySecret=randomBytes(24).toString('hex')
  const hookKey=randomBytes(24).toString('hex')
  const payment={id:'pay_Pilot',order_id:'order_Pilot',amount:65000,currency:'INR',status:'captured',captured:true}
+ const refund={entity:'refund',id:'rfnd_Pilot',payment_id:payment.id,amount:payment.amount,currency:'INR',status:'pending'}
  const credentials='Basic '+Buffer.from(keyId+':'+keySecret).toString('base64')
  const env={STORE_TEST_CHECKOUT:'true',STORE_LIVE_CHECKOUT:'false',STORE_PAYMENT_ENCRYPTION_KEY:randomBytes(32).toString('hex')}
  const prior=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]))
@@ -29,6 +30,7 @@ export async function withShopCheckout({api,auth,path,url},run){
     created++
     return Response.json({id:payment.order_id,amount,currency})
    }
+   if(target===base+'payments/'+payment.id+'/refunds?count=100&skip=0')return Response.json({count:1,items:[refund]})
    if(target===base+'payments/'+payment.id)return Response.json(payment)
    if(target===base+'orders/'+payment.order_id+'/payments')return Response.json({items:[payment]})
    throw Error('Unexpected shop test request')
@@ -49,7 +51,8 @@ export async function withShopCheckout({api,auth,path,url},run){
   assert.equal(retry.body.checkout,undefined)
   assert.equal(created,1)
   const callback=(event,signature)=>{
-   const raw=JSON.stringify({event,payload:{payment:{entity:{order_id:payment.order_id}}}})
+   const payload=event.startsWith('refund.')?{refund:{entity:{id:refund.id,payment_id:payment.id}}}:{payment:{entity:{order_id:payment.order_id}}}
+   const raw=JSON.stringify({event,payload})
    return request(api).post('/api/store-webhook/'+link.body.data.webhookId)
     .type('json').set('X-Razorpay-Signature',signature||sign(hookKey,raw)).send(raw)
   }
@@ -61,10 +64,36 @@ export async function withShopCheckout({api,auth,path,url},run){
   assert.equal(verified.body.data.liveCheckoutEnabled,false)
   payment.status='refunded'
   payment.amount_refunded=payment.amount
+  const read=async()=>(await request(api).post(url+'/orders/status').send({reference:order.reference}).expect(200)).body.data
+  await callback('refund.created').expect(204)
+  await callback('refund.processed').expect(503)
+  assert.equal((await read()).refundPending,true)
+  assert.equal((await read()).refundedMinor,0)
+  assert.equal((await read()).pendingRefundIds,undefined)
+  assert.equal((await read()).paymentStatus,'paid')
+  refund.status='failed'
+  payment.status='captured'
+  payment.amount_refunded=0
+  await callback('refund.failed').expect(204)
+  assert(!(await read()).refundPending)
+  assert.equal((await read()).refundedMinor,0)
+  refund.id='rfnd_Replacement'
+  refund.status='pending'
+  await callback('refund.created').expect(204)
+  assert.equal((await read()).refundPending,true)
+  payment.status='refunded'
+  payment.amount_refunded=payment.amount
+  refund.status='processed'
   await callback('refund.processed').expect(204)
+  await callback('refund.processed').expect(204)
+  assert.equal((await read()).refundedMinor,payment.amount)
+  assert(!((await read()).refundPending))
+  payment.amount_refunded=0
+  payment.status='captured'
+  await callback('payment.captured').expect(204)
   const status=await request(api).post(url+'/orders/status').send({reference:order.reference}).expect(200)
   assert.equal(status.body.data.paymentStatus,'refunded')
-  console.log('PASS: simulated shop payment, single gateway order, signed callback, duplicate delivery and refund')
+  console.log('PASS: simulated single checkout, signed callbacks, pending, failed and processed refunds, replay and stale capture')
  }finally{
   globalThis.fetch=original
   for(const [k,v] of Object.entries(prior)){

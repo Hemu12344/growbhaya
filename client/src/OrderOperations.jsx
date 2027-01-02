@@ -68,10 +68,10 @@ export default function OrderOperations({updates,carrier,order:o,path,reload}){
   {o.cash&&<strong>{delivery?'COD':'Pay at pickup'} · {money(o.totalMinor)}</strong>}
   {o.deliveryEstimate&&<p>{o.deliveryEstimate}</p>}{o.slot&&<p>Requested window · {o.slot}</p>}
   {o.shipment&&<p>{o.shipment.awb?o.shipment.carrier+' · '+o.shipment.awb:'Assigned to '+o.shipment.assignedTo}</p>}
-  {updates&&delivery&&transit&&o.status==='confirmed'&&!o.refundedMinor&&o.paymentStatus!=='refunded'&&
+  {updates&&delivery&&transit&&o.status==='confirmed'&&!o.refundPending&&!o.refundedMinor&&o.paymentStatus!=='refunded'&&
     <DeliveryEditor key={o.deliveryVersion||0} order={o} path={path} reload={reload}/>}
   {carrier&&o.shipment?.awb&&<button type="button" disabled={busy} onClick={checkCarrier}>Check Shiprocket status</button>}
-  {preparing&&delivery&&!o.shipment&&<details><summary>Assign delivery or add courier</summary>
+  {preparing&&delivery&&!o.refundPending&&!o.refundedMinor&&!o.shipment&&<details><summary>Assign delivery or add courier</summary>
    <form data-action="assign" onSubmit={submit}><label>Delivery person<input required name="assignedTo" maxLength={100}/></label><button disabled={busy}>Assign delivery</button></form>
    <form data-action="courier" onSubmit={submit}><p>Book with the carrier first. These details are visible to the buyer.</p>
     <label>Carrier<input required name="carrier" maxLength={100}/></label>

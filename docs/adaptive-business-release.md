@@ -7,7 +7,7 @@ The feature branch implements scoped dashboard preferences, premium page drafts,
 - Generate a separate cryptographically random 32-byte hex value for `STORE_PAYMENT_ENCRYPTION_KEY` in the backend secret manager. Never store the key in Git, browser code, or public configuration.
 - Keep `STORE_TEST_CHECKOUT` unset or false by default; explicitly set true only for the approved test environment.
 - Merchant owners connect their own Razorpay test API credentials. Growbhaya subscription credentials are not used.
-- Configure each merchant's test webhook URL and secret from Store management. Select payment.captured, order.paid, refund.processed. Enable automatic capture in the merchant TEST account.
+- Configure each merchant's test webhook URL and secret from Store management. Select payment.captured, order.paid, refund.created, refund.processed, refund.failed. Enable automatic capture in the merchant TEST account.
 - Webhook and key rotation, live payments, automated refunds, custom DNS and code export are not enabled by this release.
 
 ## Acceptance checks

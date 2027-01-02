@@ -24,7 +24,7 @@ export const updateInput=z.discriminatedUnion('action',[
 export function inTransit(o) {
   return o?.status==='confirmed' && !o.testOrder && o.paymentMode!=='test' &&
     o.fulfillmentMethod==='delivery' && ['dispatched','outForDelivery'].includes(o.deliveryProgress) &&
-    !o.refundedMinor && o.paymentStatus!=='refunded' && (o.paymentMode!=='live'||o.paymentStatus==='paid')
+    !o.refundPending && !o.refundedMinor && o.paymentStatus!=='refunded' && (o.paymentMode!=='live'||o.paymentStatus==='paid')
 }
 export function checkpoint(input,now) {
   const round=n=>Math.round(n*100)/100

@@ -238,7 +238,7 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
  // Match the most recent window available in each existing tool. Do not copy contact data.
  const [orders,leads,page]=await Promise.all([
    req.entryChannel!=='website'&&websiteTier(req.workspace)==='advanced'
-     ?StoreOrder.find(scope).sort({_id:-1}).limit(100).select('status testOrder paymentMode paymentStatus returnRequest.status').lean():[],
+     ?StoreOrder.find(scope).sort({_id:-1}).limit(100).select('status testOrder paymentMode paymentStatus refundPending refundedMinor returnRequest.status').lean():[],
    Lead.find(scope).sort({updatedAt:-1}).limit(500).select('stage').lean(),
    Presence.findOne(scope).select('draft.name live.name').lean(),
  ])
@@ -489,7 +489,7 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
 })
 router.get('/manage/:id/order-inbox',storeAllowed,async(req,res)=>{
  const rows=await StoreOrder.find({...req.pageScope,status:'pending',testOrder:{$ne:true},paymentMode:{$ne:'test'},
-  'returnRequest.status':{$ne:'requested'},paymentStatus:{$ne:'refunded'},
+  'returnRequest.status':{$ne:'requested'},refundPending:{$ne:true},paymentStatus:{$ne:'refunded'},
   $or:[{paymentMode:{$ne:'live'}},{paymentStatus:'paid',refundedMinor:0}]})
   .select('reference status items.name items.quantity totalMinor paymentStatus paymentMode cash deliveryProgress refundedMinor')
   .sort({_id:-1}).limit(20).lean()

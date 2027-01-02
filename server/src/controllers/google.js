@@ -98,7 +98,7 @@ export const googleSession=register=>async(req,res)=>{
       const id=ids.find(id=>available.some(w=>String(w._id)===String(id)))
       if(!id)throw failure(403,'No active workspace access found.')
       if(user.mfaEnabled)return issueMfaChallenge(user,id,{session,linkSubject:action==='link'?subject:undefined})
-      const updated=await User.findOneAndUpdate({...filter,mfaEnabled:{$ne:true}},{$set:{googleSubject:subject,lastLoginAt:new Date()}},{new:true,session})
+      const updated=await User.findOneAndUpdate({...filter,mfaEnabled:{$ne:true}},{$set:{googleSubject:subject,lastLoginAt:new Date()}},{returnDocument:'after',session})
       if(!updated)throw failure(409,'Account changed. Sign in again.')
       return {token:createToken(updated,id)}
     })

@@ -62,3 +62,10 @@ test('provider credentials alone never activate a real verification request', as
  assert.equal(result.status,503)
  assert.equal(network.mock.callCount(),0)
 })
+
+test('tracking rejects duplicate matches and contradictory failure states',async()=>{
+ const row={awb_code:'ABC',current_status:'Delivered'}
+ for(const patch of [{track_status:0},{error:'no tracking'}, {shipment_track:[row,row]},{shipment_track:[null]}]){
+  await assert.rejects(carrierStatus('ABC','fixture',async()=>Response.json({tracking_data:{shipment_track:[row],...patch}})))
+ }
+})

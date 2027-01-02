@@ -45,7 +45,7 @@ export function applyAction(order, input, actor, now=new Date()){
  const confirmed=order.status==='confirmed'
  const courier=!!order.shipment?.awb
  if(action==='courier'||action==='assign'){
-  check(confirmed&&delivery&&order.deliveryProgress==='preparing'&&!order.shipment)
+  check(!order.refundPending&&confirmed&&delivery&&order.deliveryProgress==='preparing'&&!order.shipment)
   check(order.paymentMode!=='live'||(order.paymentStatus==='paid'&&!order.refundedMinor))
   order.shipment=action==='courier'?{carrier:input.carrier,awb:input.awb,url:input.url}:{assignedTo:input.assignedTo}
  }else if(action==='collect'){

@@ -37,9 +37,20 @@ export async function providerProof(env,request=fetch){
     await probe(provider+' model listing',safe(key)&&model&&model!==key,async()=>{
       const headers=provider==='GEMINI'?{'x-goog-api-key':key}:provider==='ANTHROPIC'?
         {'x-api-key':key,'anthropic-version':'2023-06-01'}:bearer(key)
-      const data=await get(url,headers)
-      if(provider==='GEMINI')return data.models.some(m=>m.name==='models/'+model&&m.supportedGenerationMethods?.includes('generateContent'))
-      return data.data.some(m=>m.id===model)
+      // Only opaque cursors go back to the pinned provider. Ignore supplied URLs.
+      const seen=new Set()
+      let next=url
+      for(let page=0;page<5;page++){
+        const data=await get(next,headers)
+        const google=provider==='GEMINI'
+        if(google?data.models.some(m=>m.name==='models/'+model&&m.supportedGenerationMethods?.includes('generateContent')):
+          data.data.some(m=>m.id===model))return true
+        const cursor=google?data.nextPageToken:provider==='ANTHROPIC'&&data.has_more===true?data.last_id:null
+        if(typeof cursor!=='string'||!cursor||cursor.length>2048||seen.has(cursor))return false
+        seen.add(cursor)
+        next=url+(google?'?pageToken=':'?after_id=')+encodeURIComponent(cursor)
+      }
+      return false
     })
   }
   const id=env.PROOF_RAZORPAY_KEY_ID,secret=env.PROOF_RAZORPAY_KEY_SECRET

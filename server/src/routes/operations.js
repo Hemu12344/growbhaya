@@ -139,7 +139,7 @@ router.post('/:business/delivery/:order',async(req,res)=>{
  const {action,member,updated}=input.data
  const changed=await mongoose.connection.transaction(async session=>{
   const o=await StoreOrder.findOne({...req.ops,...active,_id:req.params.order,updatedAt:new Date(updated)}).select('+deliveryAgent +grantVersion +handoffReportedAt').session(session)
-  if(!o||o.refundedMinor||o.paymentStatus==='refunded'||(o.paymentMode==='live'&&o.paymentStatus!=='paid'))return false
+  if(!o||o.refundPending||o.refundedMinor||o.paymentStatus==='refunded'||(o.paymentMode==='live'&&o.paymentStatus!=='paid'))return false
   const actor=req.isOwner?member:req.user._id
   if(actor){
    const p=await Access.findOne({_id:key(req.ops,actor),role:'courier',expires:{$gt:new Date()}}).session(session)

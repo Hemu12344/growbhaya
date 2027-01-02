@@ -6,14 +6,17 @@ export function connected(scope,env=process.env){
  return !!env.SHIPROCKET_TOKEN&&String(scope.workspaceId)===env.SHIPROCKET_WORKSPACE_ID&&String(scope.businessId)===env.SHIPROCKET_BUSINESS_ID
 }
 export async function carrierStatus(awb,token,request=fetch){
- if(!/^[a-zA-Z0-9_-]{3,80}$/.test(awb))throw Error('Invalid AWB')
+ if(typeof awb!=='string'||!/^[a-zA-Z0-9_-]{3,80}$/.test(awb)||typeof token!=='string'||!/^\S+$/.test(token))throw Error('Invalid tracking request')
  const result=await request('https://apiv2.shiprocket.in/v1/external/courier/track/awb/'+awb,{
   headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(6000)
  })
  if(!result.ok)throw Error('Carrier unavailable')
  const data=(await result.json()).tracking_data
- const row=data?.shipment_track?.find(entry=>String(entry.awb_code)===awb)
- if(!row||typeof row.current_status!=='string'||!row.current_status.trim())throw Error('No matching shipment')
+ if(!Array.isArray(data?.shipment_track)||data.error||
+   (data.track_status!==undefined&&![1,'1'].includes(data.track_status)))throw Error('Tracking unavailable')
+ const rows=data.shipment_track.filter(entry=>entry?.awb_code!=null&&String(entry.awb_code)===awb)
+ const [row]=rows
+ if(rows.length!==1||typeof row.current_status!=='string'||!row.current_status.trim())throw Error('No unique matching shipment')
  return row.current_status.trim().slice(0,100)
 }
 export function registerCarrier(router,allowed){

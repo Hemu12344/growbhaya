@@ -124,3 +124,46 @@ test('feedback requires real fulfilled order and public status excludes sensitiv
  const view=publicOrder({status:'fulfilled',customerName:'private',customerPhone:'private',deliveryAddress:'private',feedback:{rating:4,comment:'private'}})
  assert.equal(view.deliveryAddress,undefined);assert.equal(view.feedback,undefined);assert.equal(view.feedbackSubmitted,true)
 })
+
+test('refund evidence must be processed, unique and tied to the same payment, currency, event and total',async t=>{
+ const prior=process.env.STORE_PAYMENT_ENCRYPTION_KEY
+ process.env.STORE_PAYMENT_ENCRYPTION_KEY=env.STORE_PAYMENT_ENCRYPTION_KEY
+ t.after(()=>{if(prior===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=prior})
+ const conn={mode:'test',keyId:order.merchantKeyId,encryptedSecret:sealMerchantSecret('synthetic',scope)}
+ const item={entity:'refund',id:'rfnd_abc',payment_id:payment.id,amount:500,currency:'INR',status:'processed'}
+ let rows=[item],items=[{...payment,amount_refunded:500}]
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.endsWith('orders/order_abc/payments'))return Response.json({items})
+  assert.equal(url,'https://api.razorpay.com/v1/payments/pay_abc/refunds?count=100&skip=0')
+  return Response.json({items:rows,count:rows.length})
+ })
+ const reconcile=(id=item.id)=>reconcileMerchantOrder(conn,scope,order,id)
+ assert.equal((await reconcile()).refundedMinor,500)
+ await assert.rejects(reconcile('rfnd_other'))
+ for(const change of [{amount:499},{amount:'500'},{status:'failed'},{currency:'USD'},{payment_id:'pay_other'},{id:'not-a-refund'}]){
+  rows=[{...item,...change}]
+  await assert.rejects(reconcile())
+ }
+ rows=[{...item,status:'pending'}]
+ const pending=await reconcile()
+ assert.deepEqual(pending.pendingIds,[item.id])
+ assert.equal(pending.refundedMinor,0)
+ const held={...order,testOrder:false,paymentMode:'live',paymentStatus:'paid',status:'confirmed',refundPending:true,pendingRefundIds:[item.id]}
+ assert.equal(canTransitionOrder(held,'fulfilled'),false)
+ assert.equal(nextDeliveryProgress(held,'dispatched'),false)
+ assert.equal(publicOrder(held).refundPending,true)
+ assert.equal(publicOrder(held).pendingRefundIds,undefined)
+ rows=[{...item,id:'rfnd_other'}]
+ await assert.rejects(reconcileMerchantOrder(conn,scope,{...order,refundPending:true,pendingRefundIds:[item.id]}))
+ rows=[item,{...item,id:'rfnd_failed',status:'failed'}]
+ assert.equal((await reconcile()).refundedMinor,500)
+ await assert.rejects(reconcile('rfnd_failed'))
+ items=[{...payment,status:'refunded',amount_refunded:1000}]
+ rows=[item,item]
+ await assert.rejects(reconcile())
+ rows=[item,{...item,id:'rfnd_xyz'}]
+ assert.equal((await reconcile()).status,'refunded')
+ items.push({...payment,id:'pay_other'})
+ await assert.rejects(reconcile())
+ for(const value of [null,false,'',NaN])assert.equal(paymentState({...payment,amount_refunded:value},order),null)
+})

@@ -102,7 +102,10 @@ export async function sendAuthentication(config,{destination,language,code},fetc
       {type:'body',parameters},{type:'button',sub_type:'url',index:'0',parameters},
     ]},
   },fetcher)
-  if(!messageId(result.messages?.[0]?.id)||result.messages[0].message_status&&result.messages[0].message_status!=='accepted')
+  if(!Array.isArray(result.messages)||result.messages.length!==1||!messageId(result.messages[0]?.id)||
+    (result.messages[0].message_status!==undefined&&result.messages[0].message_status!=='accepted')||
+    (result.contacts!==undefined&&(!Array.isArray(result.contacts)||result.contacts.length!==1||
+      result.contacts[0]?.wa_id!==destination.slice(1))))
     throw Error('WhatsApp delivery not accepted')
 }
 

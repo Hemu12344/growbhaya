@@ -1,7 +1,7 @@
 export function packingList(orders) {
  const rows = new Map()
  for (const order of orders) {
-  if (order.testOrder || order.status !== 'confirmed' ||
+  if (order.refundPending || order.refundedMinor || order.testOrder || order.status !== 'confirmed' ||
       (order.deliveryProgress || 'preparing') !== 'preparing' ||
       order.paymentStatus === 'refunded' || order.paymentMode === 'test' ||
       (order.paymentMode === 'live' && order.paymentStatus !== 'paid')) continue
